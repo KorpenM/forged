@@ -2,6 +2,7 @@
 @rendermode InteractiveServer
 @using Forged.Data
 @using Forged.Models
+@using Microsoft.EntityFrameworkCore
 @inject AppDbContext Db
 
 <PageTitle>FORGED – Dashboard</PageTitle>
@@ -67,43 +68,56 @@ else
     private List<WorkoutSession> recentWorkouts = new();
     private int totalWorkouts;
     private int thisWeek;
-    private string lastActivity = "–";
+    private string lastActivity = "-";
 
     protected override void OnInitialized()
     {
         recentWorkouts = Db.WorkoutSessions
+            .Include(w => w.ActivityType)
             .OrderByDescending(w => w.Date)
             .Take(5)
             .ToList();
 
         totalWorkouts = Db.WorkoutSessions.Count();
 
-        var weekStart = DateTime.Today.AddDays(-(int)DateTime.Today.DayOfWeek);
-        thisWeek = Db.WorkoutSessions.Count(w => w.Date >= weekStart);
+        var weekStart = DateTime.Today.AddDays(
+            -(int)DateTime.Today.DayOfWeek);
+
+        thisWeek = Db.WorkoutSessions.Count(
+            w => w.Date >= weekStart);
 
         var last = Db.WorkoutSessions
+            .Include(w => w.ActivityType)
             .OrderByDescending(w => w.Date)
             .FirstOrDefault();
-        if (last != null) lastActivity = last.ActivityType.ToString();
+
+        if (last != null)
+        {
+            lastActivity = last.ActivityType?.Name ?? "-";
+        }
     }
 
-    private string GetBadgeClass(ActivityType? t) => t switch
+    private string GetBadgeClass(ActivityType? activity)
     {
-        ActivityType.Gym => "badge-gym",
-        ActivityType.HomeWorkout => "badge-homeworkout",
-        ActivityType.Running => "badge-running",
-        ActivityType.Cycling => "badge-cycling",
-        ActivityType.Yoga => "badge-yoga",
-        ActivityType.TeamSport => "badge-teamsport",
-        ActivityType.Tennis => "badge-tennis",
-        ActivityType.Swimming => "badge-swimming",
-        _ => "badge-other"
-    };
+        if (activity == null)
+            return "badge-other";
 
-    private string GetActivityName(ActivityType? t) => t switch
+        return activity.Name.ToLowerInvariant() switch
+        {
+            "gym" => "badge-gym",
+            "home workout" => "badge-homeworkout",
+            "running" => "badge-running",
+            "cycling" => "badge-cycling",
+            "yoga" => "badge-yoga",
+            "team sport" => "badge-teamsport",
+            "tennis" => "badge-tennis",
+            "swimming" => "badge-swimming",
+            _ => "badge-other"
+        };
+    }
+
+    private string GetActivityName(ActivityType? activity)
     {
-        ActivityType.HomeWorkout => "Home Workout",
-        ActivityType.TeamSport => "Team Sport",
-        _ => t?.ToString() ?? "Unknown"
-    };
+        return activity?.Name ?? "Unknown";
+    }
 }

@@ -13,22 +13,22 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 var app = builder.Build();
 
-// Skapa databas och seed demo-användare
-using (var scope = app.Services.CreateScope())
-{
-    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    db.Database.EnsureCreated();
-    if (!db.Users.Any())
-    {
-        db.Users.Add(new User
-        {
-            Name = "Demo User",
-            Email = "demo@forged.app",
-            PasswordHash = "demo"
-        });
-        db.SaveChanges();
-    }
-}
+//// Skapa databas och seed demo-användare
+//using (var scope = app.Services.CreateScope())
+//{
+//    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+//    db.Database.EnsureCreated();
+//    if (!db.Users.Any())
+//    {
+//        db.Users.Add(new User
+//        {
+//            Name = "Demo User",
+//            Email = "demo@forged.app",
+//            PasswordHash = "demo"
+//        });
+//        db.SaveChanges();
+//    }
+//}
 
 if (!app.Environment.IsDevelopment())
 {

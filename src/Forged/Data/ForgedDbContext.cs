@@ -14,6 +14,7 @@ public class ForgedDbContext : IdentityDbContext<ApplicationUser>
 
     public DbSet<WorkoutSession> WorkoutSessions { get; set; }
     public DbSet<ActivityDetail> ActivityDetails { get; set; }
+    public DbSet<ActivityType> ActivityTypes { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -24,6 +25,18 @@ public class ForgedDbContext : IdentityDbContext<ApplicationUser>
             .WithMany(u => u.WorkoutSessions)
             .HasForeignKey(w => w.UserId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<WorkoutSession>()
+            .HasOne(w => w.ActivityType)
+            .WithMany(a => a.WorkoutSessions)
+            .HasForeignKey(w => w.ActivityTypeId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<ActivityType>()
+            .HasOne(a => a.User)
+            .WithMany()
+            .HasForeignKey(a => a.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<ActivityDetail>()
             .HasOne(a => a.WorkoutSession)
