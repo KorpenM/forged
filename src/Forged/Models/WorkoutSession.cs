@@ -1,4 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿
+using System.ComponentModel.DataAnnotations;
 
 namespace Forged.Models;
 
@@ -26,14 +27,15 @@ public class WorkoutSession
 {
     public int Id { get; set; }
 
-    public int UserId { get; set; } = 1;
+    // Identity user relationship
+    public string UserId { get; set; } = string.Empty;
 
-    public User? User { get; set; }
+    public ApplicationUser? User { get; set; }
 
     [Required]
     public DateTime Date { get; set; } = DateTime.Today;
 
-    public ActivityType? ActivityType { get; set; } = null;
+    public ActivityType? ActivityType { get; set; }
 
     public string Notes { get; set; } = string.Empty;
 
