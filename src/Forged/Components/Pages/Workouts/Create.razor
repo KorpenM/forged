@@ -2,7 +2,7 @@
 @rendermode InteractiveServer
 @using Forged.Data
 @using Forged.Models
-@inject AppDbContext Db
+@inject ForgedDbContext Db
 @inject NavigationManager Nav
 
 <PageTitle>FORGED – Log Workouts</PageTitle>
@@ -17,20 +17,17 @@
         <input type="date" class="form-control" @bind="session.Date" />
     </div>
 
-    <div class="form-group">
-        <label class="form-label">Activity Type</label>
-        <select class="form-control" @bind="session.ActivityType">
-            <option value="">– Select Activity –</option>
-            @foreach (var type in Enum.GetValues<ActivityType>())
-            {
-                <option value="@type">@GetActivityName(type)</option>
-            }
-        </select>
-    </div>
+    <select class="form-control" @bind="session.ActivityTypeId">
+        <option value="">-- Select Activity --</option>
+        @foreach (var type in activityTypes)
+        {
+            <option value="@type.Id">@type.Name</option>
+        }
+    </select>
 
     <hr class="divider" />
 
-    @if (session.ActivityType == ActivityType.Gym || session.ActivityType == ActivityType.HomeWorkout || session.ActivityType == ActivityType.Calisthenics)
+    @if (SelectedActivityName is "Gym" or "Home Workout" or "Calisthenics")
     {
         <div class="exercise-section">
             <label class="form-label">Exercises</label>
@@ -47,7 +44,7 @@
             <button class="add-exercise-btn" @onclick="AddExercise">+ Add Exercise</button>
         </div>
     }
-    else if (session.ActivityType == ActivityType.Running || session.ActivityType == ActivityType.Cycling)
+    else if (SelectedActivityName is "Running" or "Cycling")
     {
         <div class="form-group">
             <label class="form-label">Distance (km)</label>
@@ -58,7 +55,7 @@
             <input class="form-control" type="number" @bind="duration" />
         </div>
     }
-    else if (session.ActivityType == ActivityType.Yoga)
+    else if (SelectedActivityName == "Yoga")
     {
         <div class="form-group">
             <label class="form-label">Duration (min)</label>
@@ -69,7 +66,7 @@
             <input class="form-control" @bind="style" />
         </div>
     }
-    else if (session.ActivityType == ActivityType.TeamSport || session.ActivityType == ActivityType.Tennis)
+    else if (SelectedActivityName is "Team Sport" or "Tennis")
     {
         <div class="form-group">
             <label class="form-label">Duration (min)</label>
@@ -89,7 +86,7 @@
             </select>
         </div>
     }
-    else if (session.ActivityType == ActivityType.Swimming)
+    else if (SelectedActivityName == "Swimming")
     {
         <div class="form-group">
             <label class="form-label">Distance (m)</label>
@@ -124,20 +121,39 @@
 
 @code {
     private WorkoutSession session = new();
+    private List<ActivityType> activityTypes = new();
     private List<ExerciseEntry> exercises = new() { new ExerciseEntry() };
+
     private double distance;
     private int duration;
     private string style = "";
     private string opponent = "";
     private string result = "";
 
-    private void AddExercise() => exercises.Add(new ExerciseEntry());
+    private string SelectedActivityName =>
+        activityTypes.FirstOrDefault(
+            a => a.Id == session.ActivityTypeId)?.Name ?? "";
+
+    protected override void OnInitialized()
+    {
+        activityTypes = Db.ActivityTypes
+            .OrderBy(a => a.Name)
+            .ToList();
+    }
+
+    private void AddExercise()
+        => exercises.Add(new ExerciseEntry());
 
     private void Save()
     {
+        if (session.ActivityTypeId <= 0)
+            return;
+
         Db.WorkoutSessions.Add(session);
         Db.SaveChanges();
+
         SaveDetails(session.Id);
+
         Nav.NavigateTo("/workouts");
     }
 
@@ -145,46 +161,109 @@
     {
         var details = new List<ActivityDetail>();
 
-        if (session.ActivityType == ActivityType.Gym ||
-            session.ActivityType == ActivityType.HomeWorkout ||
-            session.ActivityType == ActivityType.Calisthenics)
+        var activity = SelectedActivityName;
+
+        if (activity is "Gym" or "Home Workout" or "Calisthenics")
         {
             for (int i = 0; i < exercises.Count; i++)
             {
                 var ex = exercises[i];
-                if (string.IsNullOrWhiteSpace(ex.Name)) continue;
-                details.Add(new ActivityDetail { WorkoutSessionId = sessionId, Key = $"exercise_{i}_name", Value = ex.Name });
-                details.Add(new ActivityDetail { WorkoutSessionId = sessionId, Key = $"exercise_{i}_sets", Value = ex.Sets.ToString() });
-                details.Add(new ActivityDetail { WorkoutSessionId = sessionId, Key = $"exercise_{i}_reps", Value = ex.Reps.ToString() });
-                details.Add(new ActivityDetail { WorkoutSessionId = sessionId, Key = $"exercise_{i}_weight", Value = ex.Weight.ToString() });
+
+                if (string.IsNullOrWhiteSpace(ex.Name))
+                    continue;
+
+                details.Add(new ActivityDetail
+                {
+                    WorkoutSessionId = sessionId,
+                    Key = $"exercise_{i}_name",
+                    Value = ex.Name
+                });
+
+                details.Add(new ActivityDetail
+                {
+                    WorkoutSessionId = sessionId,
+                    Key = $"exercise_{i}_sets",
+                    Value = ex.Sets.ToString()
+                });
+
+                details.Add(new ActivityDetail
+                {
+                    WorkoutSessionId = sessionId,
+                    Key = $"exercise_{i}_reps",
+                    Value = ex.Reps.ToString()
+                });
+
+                details.Add(new ActivityDetail
+                {
+                    WorkoutSessionId = sessionId,
+                    Key = $"exercise_{i}_weight",
+                    Value = ex.Weight.ToString()
+                });
             }
         }
-        else if (session.ActivityType == ActivityType.Running ||
-                 session.ActivityType == ActivityType.Cycling)
+        else if (activity is "Running" or "Cycling" or "Swimming")
         {
-            details.Add(new ActivityDetail { WorkoutSessionId = sessionId, Key = "distance", Value = distance.ToString() });
-            details.Add(new ActivityDetail { WorkoutSessionId = sessionId, Key = "duration", Value = duration.ToString() });
+            details.Add(new ActivityDetail
+            {
+                WorkoutSessionId = sessionId,
+                Key = "distance",
+                Value = distance.ToString()
+            });
+
+            details.Add(new ActivityDetail
+            {
+                WorkoutSessionId = sessionId,
+                Key = "duration",
+                Value = duration.ToString()
+            });
         }
-        else if (session.ActivityType == ActivityType.Yoga)
+        else if (activity == "Yoga")
         {
-            details.Add(new ActivityDetail { WorkoutSessionId = sessionId, Key = "duration", Value = duration.ToString() });
-            details.Add(new ActivityDetail { WorkoutSessionId = sessionId, Key = "style", Value = style });
+            details.Add(new ActivityDetail
+            {
+                WorkoutSessionId = sessionId,
+                Key = "duration",
+                Value = duration.ToString()
+            });
+
+            details.Add(new ActivityDetail
+            {
+                WorkoutSessionId = sessionId,
+                Key = "style",
+                Value = style
+            });
         }
-        else if (session.ActivityType == ActivityType.TeamSport ||
-                 session.ActivityType == ActivityType.Tennis)
+        else if (activity is "Team Sport" or "Tennis")
         {
-            details.Add(new ActivityDetail { WorkoutSessionId = sessionId, Key = "duration", Value = duration.ToString() });
-            details.Add(new ActivityDetail { WorkoutSessionId = sessionId, Key = "opponent", Value = opponent });
-            details.Add(new ActivityDetail { WorkoutSessionId = sessionId, Key = "result", Value = result });
-        }
-        else if (session.ActivityType == ActivityType.Swimming)
-        {
-            details.Add(new ActivityDetail { WorkoutSessionId = sessionId, Key = "distance", Value = distance.ToString() });
-            details.Add(new ActivityDetail { WorkoutSessionId = sessionId, Key = "duration", Value = duration.ToString() });
+            details.Add(new ActivityDetail
+            {
+                WorkoutSessionId = sessionId,
+                Key = "duration",
+                Value = duration.ToString()
+            });
+
+            details.Add(new ActivityDetail
+            {
+                WorkoutSessionId = sessionId,
+                Key = "opponent",
+                Value = opponent
+            });
+
+            details.Add(new ActivityDetail
+            {
+                WorkoutSessionId = sessionId,
+                Key = "result",
+                Value = result
+            });
         }
         else
         {
-            details.Add(new ActivityDetail { WorkoutSessionId = sessionId, Key = "duration", Value = duration.ToString() });
+            details.Add(new ActivityDetail
+            {
+                WorkoutSessionId = sessionId,
+                Key = "duration",
+                Value = duration.ToString()
+            });
         }
 
         Db.ActivityDetails.AddRange(details);
@@ -198,11 +277,4 @@
         public int Reps { get; set; } = 10;
         public double Weight { get; set; }
     }
-
-    private string GetActivityName(ActivityType? t) => t switch
-    {
-        ActivityType.HomeWorkout => "Home Workout",
-        ActivityType.TeamSport => "Team Sport",
-        _ => t?.ToString() ?? "Unknown"
-    };
 }

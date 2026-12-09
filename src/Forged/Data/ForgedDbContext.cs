@@ -6,8 +6,7 @@ namespace Forged.Data;
 
 public class ForgedDbContext : IdentityDbContext<ApplicationUser>
 {
-    public ForgedDbContext(
-        DbContextOptions<ForgedDbContext> options)
+    public ForgedDbContext(DbContextOptions<ForgedDbContext> options)
         : base(options)
     {
     }
@@ -23,25 +22,16 @@ public class ForgedDbContext : IdentityDbContext<ApplicationUser>
         modelBuilder.Entity<WorkoutSession>()
             .HasOne(w => w.User)
             .WithMany(u => u.WorkoutSessions)
-            .HasForeignKey(w => w.UserId)
-            .OnDelete(DeleteBehavior.Cascade);
+            .HasForeignKey(w => w.UserId);
 
         modelBuilder.Entity<WorkoutSession>()
             .HasOne(w => w.ActivityType)
             .WithMany(a => a.WorkoutSessions)
-            .HasForeignKey(w => w.ActivityTypeId)
-            .OnDelete(DeleteBehavior.SetNull);
-
-        modelBuilder.Entity<ActivityType>()
-            .HasOne(a => a.User)
-            .WithMany()
-            .HasForeignKey(a => a.UserId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .HasForeignKey(w => w.ActivityTypeId);
 
         modelBuilder.Entity<ActivityDetail>()
             .HasOne(a => a.WorkoutSession)
             .WithMany(w => w.ActivityDetails)
-            .HasForeignKey(a => a.WorkoutSessionId)
-            .OnDelete(DeleteBehavior.Cascade);
+            .HasForeignKey(a => a.WorkoutSessionId);
     }
 }

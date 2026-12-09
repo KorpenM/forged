@@ -1,8 +1,9 @@
 ﻿@page "/workouts/details/{Id:int}"
 @rendermode InteractiveServer
+@using Microsoft.EntityFrameworkCore
 @using Forged.Data
 @using Forged.Models
-@inject AppDbContext Db
+@inject ForgedDbContext Db
 @inject NavigationManager Nav
 
 <PageTitle>FORGED – Workout Details</PageTitle>
@@ -42,25 +43,11 @@ else
         {
             <hr class="divider" />
 
-            @if (session.ActivityType == ActivityType.Gym || 
-                 session.ActivityType == ActivityType.HomeWorkout ||
-                 session.ActivityType == ActivityType.Calisthenics)
+            @if (session.ActivityType?.Name == "Gym" ||
+                 session.ActivityType?.Name == "Home Workout" ||
+                 session.ActivityType?.Name == "Calisthenics")
             {
                 <label class="form-label">Exercises</label>
-
-
-@*                 @for (int i = 0; ; i++)
-                {
-                    var name = details.FirstOrDefault(d => d.Key == $"exercise_{i}_name")?.Value;
-                    if (name == null) break;
-                    var sets = details.FirstOrDefault(d => d.Key == $"exercise_{i}_sets")?.Value;
-                    var reps = details.FirstOrDefault(d => d.Key == $"exercise_{i}_reps")?.Value;
-                    var weight = details.FirstOrDefault(d => d.Key == $"exercise_{i}_weight")?.Value;
-                    <div class="workout-item" style="margin-bottom:8px;">
-                        <span style="font-weight:600;">@name</span>
-                        <span class="text-muted">@sets sets × @reps reps @weight kg</span>
-                    </div>
-                } *@
 
                 @foreach (var ex in exercises)
 {
@@ -98,14 +85,18 @@ else
 
 @code {
     [Parameter] public int Id { get; set; }
+
     private WorkoutSession? session;
     private List<ActivityDetail> details = new();
-
     private List<ExerciseRow> exercises = new();
 
     protected override void OnInitialized()
     {
-        session = Db.WorkoutSessions.Find(Id);
+        // Hämta träningspasset tillsammans med aktivitetstypen
+        session = Db.WorkoutSessions
+            .Include(w => w.ActivityType)
+            .FirstOrDefault(w => w.Id == Id);
+
         if (session != null)
         {
             details = Db.ActivityDetails
@@ -113,10 +104,15 @@ else
                 .ToList();
 
             int i = 0;
+
             while (true)
             {
-                var name = details.FirstOrDefault(d => d.Key == $"exercise_{i}_name")?.Value;
-                if (name == null) break;
+                var name = details
+                    .FirstOrDefault(d => d.Key == $"exercise_{i}_name")?.Value;
+
+                if (name == null)
+                    break;
+
                 exercises.Add(new ExerciseRow
                 {
                     Name = name,
@@ -124,6 +120,7 @@ else
                     Reps = details.FirstOrDefault(d => d.Key == $"exercise_{i}_reps")?.Value ?? "",
                     Weight = details.FirstOrDefault(d => d.Key == $"exercise_{i}_weight")?.Value ?? ""
                 });
+
                 i++;
             }
         }
@@ -137,32 +134,22 @@ else
         public string Weight { get; set; } = "";
     }
 
-    // protected override void OnInitialized()
-    // {
-    //     session = Db.WorkoutSessions.Find(Id);
-    //     if (session != null)
-    //         details = Db.ActivityDetails
-    //             .Where(d => d.WorkoutSessionId == Id)
-    //             .ToList();
-    // }
-
-    private string GetBadgeClass(ActivityType? t) => t switch
+    private string GetBadgeClass(ActivityType? type) => type?.Name switch
     {
-        ActivityType.Gym => "badge-gym",
-        ActivityType.HomeWorkout => "badge-homeworkout",
-        ActivityType.Running => "badge-running",
-        ActivityType.Cycling => "badge-cycling",
-        ActivityType.Yoga => "badge-yoga",
-        ActivityType.TeamSport => "badge-teamsport",
-        ActivityType.Tennis => "badge-tennis",
-        ActivityType.Swimming => "badge-swimming",
+        "Gym" => "badge-gym",
+        "Home Workout" => "badge-homeworkout",
+        "Calisthenics" => "badge-calisthenics",
+        "Running" => "badge-running",
+        "Cycling" => "badge-cycling",
+        "Yoga" => "badge-yoga",
+        "Team Sport" => "badge-teamsport",
+        "Tennis" => "badge-tennis",
+        "Swimming" => "badge-swimming",
         _ => "badge-other"
     };
 
-    private string GetActivityName(ActivityType? t) => t switch
+    private string GetActivityName(ActivityType? type)
     {
-        ActivityType.HomeWorkout => "Home Workout",
-        ActivityType.TeamSport => "Team Sport",
-        _ => t?.ToString() ?? "Unknown"
-    };
+        return type?.Name ?? "Unknown";
+    }
 }

@@ -47,8 +47,7 @@ wwwroot\lib\bootstrap\dist\js\bootstrap.min.js.map
 Components\Layout\ReconnectModal.razor.js
 C:\Users\magnu\.nuget\packages\microsoft.aspnetcore.app.internal.assets\10.0.16\build\..\_framework\blazor.web.js
 C:\Users\magnu\.nuget\packages\microsoft.aspnetcore.app.internal.assets\10.0.16\build\..\_framework\blazor.server.js
-C:\Dev\forged_v2\src\Forged\wwwroot\app.css
-C:\Dev\forged_v2\src\Forged\wwwroot\lib\bootstrap\dist\css\bootstrap-grid.css
+C:\Dev\forged_v2\src\Forged\Components\Layout\ReconnectModal.razor.js
 C:\Dev\forged_v2\src\Forged\wwwroot\lib\bootstrap\dist\css\bootstrap-grid.css.map
 C:\Dev\forged_v2\src\Forged\wwwroot\lib\bootstrap\dist\css\bootstrap-grid.min.css
 C:\Dev\forged_v2\src\Forged\wwwroot\lib\bootstrap\dist\css\bootstrap-grid.min.css.map
@@ -92,6 +91,7 @@ C:\Dev\forged_v2\src\Forged\wwwroot\lib\bootstrap\dist\js\bootstrap.js
 C:\Dev\forged_v2\src\Forged\wwwroot\lib\bootstrap\dist\js\bootstrap.js.map
 C:\Dev\forged_v2\src\Forged\wwwroot\lib\bootstrap\dist\js\bootstrap.min.js
 C:\Dev\forged_v2\src\Forged\wwwroot\lib\bootstrap\dist\js\bootstrap.min.js.map
-C:\Dev\forged_v2\src\Forged\Components\Layout\ReconnectModal.razor.js
 C:\Users\magnu\.nuget\packages\microsoft.aspnetcore.app.internal.assets\10.0.16\_framework\blazor.web.js
 C:\Users\magnu\.nuget\packages\microsoft.aspnetcore.app.internal.assets\10.0.16\_framework\blazor.server.js
+C:\Dev\forged_v2\src\Forged\wwwroot\lib\bootstrap\dist\css\bootstrap-grid.css
+C:\Dev\forged_v2\src\Forged\wwwroot\app.css

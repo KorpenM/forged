@@ -14,7 +14,9 @@ public class WorkoutSession
     public DateTime Date { get; set; } = DateTime.Today;
 
     // Koppling till aktivitetstyp
-    public int? ActivityTypeId { get; set; }
+
+    public int ActivityTypeId { get; set; }
+
     public ActivityType? ActivityType { get; set; }
 
     public string Notes { get; set; } = string.Empty;
