@@ -1,4 +1,4 @@
-﻿using Forged.Data;
+﻿
 using Forged.Models.User;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -10,6 +10,7 @@ public static class AccountEndpoints
     public static IEndpointRouteBuilder MapAccountEndpoints(
         this IEndpointRouteBuilder endpoints)
     {
+        // Registration
         endpoints.MapPost("/account/register", async (
             [FromForm] string name,
             [FromForm] string email,
@@ -49,6 +50,32 @@ public static class AccountEndpoints
             }
 
             return Results.Redirect("/login?registered=true");
+        });
+
+        // Login
+        endpoints.MapPost("/account/login", async (
+            [FromForm] string email,
+            [FromForm] string password,
+            SignInManager<ApplicationUser> signInManager) =>
+        {
+            if (string.IsNullOrWhiteSpace(email) ||
+                string.IsNullOrWhiteSpace(password))
+            {
+                return Results.BadRequest("Email and password are required.");
+            }
+
+            var result = await signInManager.PasswordSignInAsync(
+                email.Trim(),
+                password,
+                isPersistent: false,
+                lockoutOnFailure: false);
+
+            if (!result.Succeeded)
+            {
+                return Results.Redirect("/login?error=invalid");
+            }
+
+            return Results.Redirect("/workouts");
         });
 
         return endpoints;
