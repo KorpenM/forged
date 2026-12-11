@@ -19,6 +19,7 @@ public class ForgedDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<ActivityType> ActivityTypes { get; set; }
     public DbSet<ActivityCategory> ActivityCategories { get; set; }
     public DbSet<ActivityField> ActivityFields { get; set; }
+    public DbSet<ActivityFieldOverride> ActivityFieldOverrides { get; set; }
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -154,5 +155,24 @@ public class ForgedDbContext : IdentityDbContext<ApplicationUser>
             .WithMany()
             .HasForeignKey(a => a.ActivityFieldId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // ActivityFieldOverride -> ActivityField
+        modelBuilder.Entity<ActivityFieldOverride>()
+            .HasOne(o => o.ActivityField)
+            .WithMany()
+            .HasForeignKey(o => o.ActivityFieldId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // ActivityFieldOverride -> ApplicationUser
+        modelBuilder.Entity<ActivityFieldOverride>()
+            .HasOne(o => o.User)
+            .WithMany()
+            .HasForeignKey(o => o.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // En override per användare och standardfält
+        modelBuilder.Entity<ActivityFieldOverride>()
+            .HasIndex(o => new { o.UserId, o.ActivityFieldId })
+            .IsUnique();
     }
 }
