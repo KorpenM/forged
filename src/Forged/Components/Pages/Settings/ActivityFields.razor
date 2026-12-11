@@ -12,10 +12,75 @@
 <h3>Customize Activity Fields</h3>
 
 <p>Choose an activity to customize its fields.</p>
+<div class="mb-3">
+    <label class="form-label">Category</label>
+    <select class="form-select"
+            @bind="selectedCategoryId"
+            @bind:after="CategoryChanged">
+        <option value="0">Select category</option>
+        @foreach (var category in categories)
+        {
+            <option value="@category.Id">@category.Name</option>
+        }
+    </select>
+</div>
+
+@if (activityTypes.Any())
+{
+    <div class="mb-3">
+        <label class="form-label">Activity</label>
+        <select class="form-select"
+                @bind="selectedActivityTypeId"
+                @bind:after="ActivityChanged">
+            <option value="0">Select activity</option>
+            @foreach (var activity in activityTypes)
+            {
+                <option value="@activity.Id">@activity.Name</option>
+            }
+        </select>
+    </div>
+}
+
+@if (activityFields.Any())
+{
+    <h4 class="mt-4">Customize fields</h4>
+
+    @foreach (var field in activityFields)
+    {
+        var hasOverride = fieldOverrides.TryGetValue(field.Id, out var fieldOverride);
+
+        <div class="card mb-3 p-3">
+            <div class="mb-3">
+                <label class="form-label">Field label</label>
+                <input class="form-control"
+                       value="@((hasOverride ? fieldOverride?.Label : null) ?? field.Label)"
+                       @onchange="e => SetLabel(field.Id, e.Value?.ToString())" />
+            </div>
+
+            <div class="form-check mb-2">
+                <input class="form-check-input"
+                       type="checkbox"
+                       checked="@(fieldOverride?.IsRequired ?? field.IsRequired)"
+                       @onchange="e => SetRequired(field.Id, e.Value)" />
+                <label class="form-check-label">Required field</label>
+            </div>
+
+            <div class="form-check">
+                <input class="form-check-input"
+                       type="checkbox"
+                       checked="@(fieldOverride?.IsEnabled ?? true)"
+                       @onchange="e => SetEnabled(field.Id, e.Value)" />
+                <label class="form-check-label">Enabled</label>
+            </div>
+        </div>
+    }
+}
 
 @code {
     private List<ActivityCategory> categories = new();
     private List<ActivityType> activityTypes = new();
+    private List<ActivityField> activityFields = new();
+    private Dictionary<int, ActivityFieldOverride> fieldOverrides = new();
 
     private int selectedCategoryId;
     private int selectedActivityTypeId;
@@ -40,4 +105,99 @@
             .ToListAsync();
     }
 
+    private async Task ActivityChanged()
+    {
+        activityFields.Clear();
+        fieldOverrides.Clear();
+
+        if (selectedActivityTypeId <= 0)
+            return;
+
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var userId = authState.User.FindFirst(
+            System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
+        if (string.IsNullOrEmpty(userId))
+            return;
+
+        activityFields = await Db.ActivityFields
+            .AsNoTracking()
+            .Where(f =>
+                f.ActivityTypeId == selectedActivityTypeId &&
+                f.UserId == null)
+            .OrderBy(f => f.SortOrder)
+            .ToListAsync();
+
+        fieldOverrides = await Db.ActivityFieldOverrides
+            .Where(o =>
+                o.UserId == userId &&
+                activityFields.Select(f => f.Id).Contains(o.ActivityFieldId))
+            .ToDictionaryAsync(o => o.ActivityFieldId);
+    }
+
+    private async Task<ActivityFieldOverride?> GetOrCreateOverride(int fieldId)
+    {
+        if (fieldOverrides.TryGetValue(fieldId, out var existing))
+            return existing;
+
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var userId = authState.User.FindFirst(
+            System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
+        if (string.IsNullOrEmpty(userId))
+            return null;
+
+        var fieldOverride = new ActivityFieldOverride
+        {
+            ActivityFieldId = fieldId,
+            UserId = userId
+        };
+
+        Db.ActivityFieldOverrides.Add(fieldOverride);
+        fieldOverrides[fieldId] = fieldOverride;
+
+        return fieldOverride;
+    }
+
+    private async Task SetLabel(int fieldId, string? label)
+    {
+        var fieldOverride = await GetOrCreateOverride(fieldId);
+
+        if (fieldOverride == null)
+            return;
+
+        fieldOverride.Label = string.IsNullOrWhiteSpace(label)
+            ? null
+            : label.Trim();
+
+        await Db.SaveChangesAsync();
+    }
+
+    private async Task SetRequired(int fieldId, object? value)
+    {
+        var fieldOverride = await GetOrCreateOverride(fieldId);
+
+        if (fieldOverride == null)
+            return;
+
+        if (bool.TryParse(value?.ToString(), out var result))
+        {
+            fieldOverride.IsRequired = result;
+            await Db.SaveChangesAsync();
+        }
+    }
+
+    private async Task SetEnabled(int fieldId, object? value)
+    {
+        var fieldOverride = await GetOrCreateOverride(fieldId);
+
+        if (fieldOverride == null)
+            return;
+
+        if (bool.TryParse(value?.ToString(), out var result))
+        {
+            fieldOverride.IsEnabled = result;
+            await Db.SaveChangesAsync();
+        }
+    }
 }
