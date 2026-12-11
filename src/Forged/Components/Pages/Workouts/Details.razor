@@ -1,17 +1,24 @@
 ﻿@page "/workouts/details/{Id:int}"
 @rendermode InteractiveServer
 @using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Components.Authorization
+@using System.Security.Claims
 @using Forged.Data
 @using Forged.Models.Activity
 @using Forged.Models.Workout
 @inject ForgedDbContext Db
 @inject NavigationManager Nav
+@inject AuthenticationStateProvider AuthStateProvider
 
 <PageTitle>FORGED – Workout Details</PageTitle>
 
-@if (session == null)
+@if (loading)
 {
     <p class="text-muted">Loading...</p>
+}
+else if (session == null)
+{
+    <p class="text-muted">Workout not found.</p>
 }
 else
 {
@@ -32,7 +39,9 @@ else
         <div class="detail-grid">
             <div class="detail-item">
                 <label>Activity Type</label>
-                <span class="badge @GetBadgeClass(session.ActivityType)">@GetActivityName(session.ActivityType)</span>
+                <span class="badge @GetBadgeClass(session.ActivityType)">
+                    @GetActivityName(session.ActivityType)
+                </span>
             </div>
             <div class="detail-item">
                 <label>Date</label>
@@ -44,33 +53,15 @@ else
         {
             <hr class="divider" />
 
-            @if (session.ActivityType?.Name == "Gym" ||
-                 session.ActivityType?.Name == "Home Workout" ||
-                 session.ActivityType?.Name == "Calisthenics")
-            {
-                <label class="form-label">Exercises</label>
-
-                @foreach (var ex in exercises)
-{
-    <div class="workout-item" style="margin-bottom:8px;">
-        <span style="font-weight:600; color:var(--text-primary);">@ex.Name</span>
-        <span style="color: #cccccc;">@ex.Sets sets × @ex.Reps reps @ex.Weight kg</span>
-    </div>
-}
-
-            }
-            else
-            {
-                <div class="detail-grid">
-                    @foreach (var d in details)
-                    {
-                        <div class="detail-item">
-                            <label>@d.Key</label>
-                            <span>@d.Value</span>
-                        </div>
-                    }
-                </div>
-            }
+            <div class="detail-grid">
+                @foreach (var detail in details)
+                {
+                    <div class="detail-item" @key="detail.Id">
+                        <label>@(detail.ActivityField?.Label ?? "Unknown field")</label>
+                        <span>@detail.Value</span>
+                    </div>
+                }
+            </div>
         }
 
         @if (!string.IsNullOrEmpty(session.Notes))
@@ -78,7 +69,9 @@ else
             <hr class="divider" />
             <div class="form-group">
                 <label class="form-label">Notes</label>
-                <p style="color: var(--text-primary); white-space: pre-wrap;">@session.Notes</p>
+                <p style="color: var(--text-primary); white-space: pre-wrap;">
+                    @session.Notes
+                </p>
             </div>
         }
     </div>
@@ -89,50 +82,35 @@ else
 
     private WorkoutSession? session;
     private List<ActivityDetail> details = new();
-    private List<ExerciseRow> exercises = new();
+    private bool loading = true;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
-        // Hämta träningspasset tillsammans med aktivitetstypen
-        session = Db.WorkoutSessions
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+
+        var userId = authState.User
+            .FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        if (string.IsNullOrEmpty(userId))
+        {
+            loading = false;
+            return;
+        }
+
+        session = await Db.WorkoutSessions
             .Include(w => w.ActivityType)
-            .FirstOrDefault(w => w.Id == Id);
+            .FirstOrDefaultAsync(w => w.Id == Id && w.UserId == userId);
 
         if (session != null)
         {
-            details = Db.ActivityDetails
+            details = await Db.ActivityDetails
+                .Include(d => d.ActivityField)
                 .Where(d => d.WorkoutSessionId == Id)
-                .ToList();
-
-            int i = 0;
-
-            while (true)
-            {
-                var name = details
-                    .FirstOrDefault(d => d.Key == $"exercise_{i}_name")?.Value;
-
-                if (name == null)
-                    break;
-
-                exercises.Add(new ExerciseRow
-                {
-                    Name = name,
-                    Sets = details.FirstOrDefault(d => d.Key == $"exercise_{i}_sets")?.Value ?? "",
-                    Reps = details.FirstOrDefault(d => d.Key == $"exercise_{i}_reps")?.Value ?? "",
-                    Weight = details.FirstOrDefault(d => d.Key == $"exercise_{i}_weight")?.Value ?? ""
-                });
-
-                i++;
-            }
+                .OrderBy(d => d.ActivityField!.SortOrder)
+                .ToListAsync();
         }
-    }
 
-    private class ExerciseRow
-    {
-        public string Name { get; set; } = "";
-        public string Sets { get; set; } = "";
-        public string Reps { get; set; } = "";
-        public string Weight { get; set; } = "";
+        loading = false;
     }
 
     private string GetBadgeClass(ActivityType? type) => type?.Name switch

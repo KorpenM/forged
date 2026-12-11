@@ -102,5 +102,12 @@ public class ForgedDbContext : IdentityDbContext<ApplicationUser>
             .WithMany()
             .HasForeignKey(f => f.UserId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // ActivityDetail -> ActivityField
+        modelBuilder.Entity<ActivityDetail>()
+            .HasOne(a => a.ActivityField)
+            .WithMany()
+            .HasForeignKey(a => a.ActivityFieldId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

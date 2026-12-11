@@ -1,7 +1,7 @@
 ﻿using Forged.Models.Activity;
 using Forged.Models.User;
 
-namespace Forged.Models;
+namespace Forged.Models.Activity;
 
 public class ActivityCategory
 {

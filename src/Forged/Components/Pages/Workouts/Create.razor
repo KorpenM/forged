@@ -1,10 +1,14 @@
 ﻿@page "/workouts/create"
 @rendermode InteractiveServer
+@using System.Globalization
 @using Forged.Data
 @using Forged.Models.Activity
 @using Forged.Models.Workout
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.EntityFrameworkCore
 @inject ForgedDbContext Db
 @inject NavigationManager Nav
+@inject AuthenticationStateProvider AuthStateProvider
 
 <PageTitle>FORGED – Log Workouts</PageTitle>
 
@@ -18,99 +22,52 @@
         <input type="date" class="form-control" @bind="session.Date" />
     </div>
 
-    <select class="form-control" @bind="session.ActivityTypeId">
-        <option value="">-- Select Activity --</option>
-        @foreach (var type in activityTypes)
-        {
-            <option value="@type.Id">@type.Name</option>
-        }
-    </select>
-
-    <hr class="divider" />
-
-    @if (SelectedActivityName is "Gym" or "Home Workout" or "Calisthenics")
-    {
-        <div class="exercise-section">
-            <label class="form-label">Exercises</label>
-            @foreach (var ex in exercises)
+    <div class="form-group">
+        <label class="form-label">Activity</label>
+        <select class="form-control" @bind="session.ActivityTypeId"
+                @bind:after="LoadFields">
+            <option value="0">-- Select Activity --</option>
+            @foreach (var type in activityTypes)
             {
-                <div class="exercise-row">
-                    <input class="form-control" placeholder="Exercise name" @bind="ex.Name" />
-                    <input class="form-control" type="number" placeholder="Sets" @bind="ex.Sets" />
-                    <input class="form-control" type="number" placeholder="Reps" @bind="ex.Reps" />
-                    <input class="form-control" type="number" placeholder="kg" @bind="ex.Weight" />
-                    <button class="btn-danger" @onclick="() => exercises.Remove(ex)">✕</button>
-                </div>
+                <option value="@type.Id">@type.Name</option>
             }
-            <button class="add-exercise-btn" @onclick="AddExercise">+ Add Exercise</button>
-        </div>
-    }
-    else if (SelectedActivityName is "Running" or "Cycling")
+        </select>
+    </div>
+
+    @if (selectedFields.Count > 0)
     {
-        <div class="form-group">
-            <label class="form-label">Distance (km)</label>
-            <input class="form-control" type="number" step="0.1" @bind="distance" />
-        </div>
-        <div class="form-group">
-            <label class="form-label">Duration (min)</label>
-            <input class="form-control" type="number" @bind="duration" />
-        </div>
-    }
-    else if (SelectedActivityName == "Yoga")
-    {
-        <div class="form-group">
-            <label class="form-label">Duration (min)</label>
-            <input class="form-control" type="number" @bind="duration" />
-        </div>
-        <div class="form-group">
-            <label class="form-label">Style (e.g. Vinyasa, Hatha)</label>
-            <input class="form-control" @bind="style" />
-        </div>
-    }
-    else if (SelectedActivityName is "Team Sport" or "Tennis")
-    {
-        <div class="form-group">
-            <label class="form-label">Duration (min)</label>
-            <input class="form-control" type="number" @bind="duration" />
-        </div>
-        <div class="form-group">
-            <label class="form-label">Opponent (optional)</label>
-            <input class="form-control" @bind="opponent" />
-        </div>
-        <div class="form-group">
-            <label class="form-label">Result</label>
-            <select class="form-control" @bind="result">
-                <option value="">– Select –</option>
-                <option value="Win">Win</option>
-                <option value="Loss">Loss</option>
-                <option value="Draw">Draw</option>
-            </select>
-        </div>
-    }
-    else if (SelectedActivityName == "Swimming")
-    {
-        <div class="form-group">
-            <label class="form-label">Distance (m)</label>
-            <input class="form-control" type="number" @bind="distance" />
-        </div>
-        <div class="form-group">
-            <label class="form-label">Duration (min)</label>
-            <input class="form-control" type="number" @bind="duration" />
-        </div>
-    }
-    else
-    {
-        <div class="form-group">
-            <label class="form-label">Duration (min)</label>
-            <input class="form-control" type="number" @bind="duration" />
-        </div>
+        <hr class="divider" />
+
+        @foreach (var field in selectedFields)
+        {
+            <div class="form-group" @key="field.Id">
+                <label class="form-label">@field.Label</label>
+
+                @if (field.FieldType == "Number")
+                {
+                    <input class="form-control" type="number"
+                           @bind="fieldValues[field.Id]" />
+                }
+                else if (field.FieldType == "Boolean")
+                {
+                    <input type="checkbox"
+                           @bind="booleanValues[field.Id]" />
+                }
+                else
+                {
+                    <input class="form-control" type="text"
+                           @bind="fieldValues[field.Id]" />
+                }
+            </div>
+        }
     }
 
     <hr class="divider" />
 
     <div class="form-group">
         <label class="form-label">Notes (optional)</label>
-        <textarea class="form-control" rows="3" @bind="session.Notes"
+        <textarea class="form-control" rows="3"
+                  @bind="session.Notes"
                   placeholder="How did it go?"></textarea>
     </div>
 
@@ -123,159 +80,73 @@
 @code {
     private WorkoutSession session = new();
     private List<ActivityType> activityTypes = new();
-    private List<ExerciseEntry> exercises = new() { new ExerciseEntry() };
+    private List<ActivityField> selectedFields = new();
 
-    private double distance;
-    private int duration;
-    private string style = "";
-    private string opponent = "";
-    private string result = "";
+    private Dictionary<int, string> fieldValues = new();
+    private Dictionary<int, bool> booleanValues = new();
 
-    private string SelectedActivityName =>
-        activityTypes.FirstOrDefault(
-            a => a.Id == session.ActivityTypeId)?.Name ?? "";
-
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
-        activityTypes = Db.ActivityTypes
+        activityTypes = await Db.ActivityTypes
             .OrderBy(a => a.Name)
-            .ToList();
+            .ToListAsync();
     }
 
-    private void AddExercise()
-        => exercises.Add(new ExerciseEntry());
+    private async Task LoadFields()
+    {
+        selectedFields.Clear();
+        fieldValues.Clear();
+        booleanValues.Clear();
 
-    private void Save()
+        if (session.ActivityTypeId <= 0)
+            return;
+
+        selectedFields = await Db.ActivityFields
+            .Where(f => f.ActivityTypeId == session.ActivityTypeId)
+            .OrderBy(f => f.SortOrder)
+            .ToListAsync();
+
+        foreach (var field in selectedFields)
+        {
+            fieldValues[field.Id] = "";
+            booleanValues[field.Id] = false;
+        }
+    }
+
+    private async Task Save()
     {
         if (session.ActivityTypeId <= 0)
             return;
 
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var userId = authState.User.FindFirst(
+            System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
+        if (string.IsNullOrEmpty(userId))
+            return;
+
+        session.UserId = userId;
+
         Db.WorkoutSessions.Add(session);
-        Db.SaveChanges();
+        await Db.SaveChangesAsync();
 
-        SaveDetails(session.Id);
-
-        Nav.NavigateTo("/workouts");
-    }
-
-    private void SaveDetails(int sessionId)
-    {
-        var details = new List<ActivityDetail>();
-
-        var activity = SelectedActivityName;
-
-        if (activity is "Gym" or "Home Workout" or "Calisthenics")
-        {
-            for (int i = 0; i < exercises.Count; i++)
+        var details = selectedFields
+            .Where(field =>
+                field.FieldType == "Boolean" ||
+                !string.IsNullOrWhiteSpace(fieldValues[field.Id]))
+            .Select(field => new ActivityDetail
             {
-                var ex = exercises[i];
-
-                if (string.IsNullOrWhiteSpace(ex.Name))
-                    continue;
-
-                details.Add(new ActivityDetail
-                {
-                    WorkoutSessionId = sessionId,
-                    Key = $"exercise_{i}_name",
-                    Value = ex.Name
-                });
-
-                details.Add(new ActivityDetail
-                {
-                    WorkoutSessionId = sessionId,
-                    Key = $"exercise_{i}_sets",
-                    Value = ex.Sets.ToString()
-                });
-
-                details.Add(new ActivityDetail
-                {
-                    WorkoutSessionId = sessionId,
-                    Key = $"exercise_{i}_reps",
-                    Value = ex.Reps.ToString()
-                });
-
-                details.Add(new ActivityDetail
-                {
-                    WorkoutSessionId = sessionId,
-                    Key = $"exercise_{i}_weight",
-                    Value = ex.Weight.ToString()
-                });
-            }
-        }
-        else if (activity is "Running" or "Cycling" or "Swimming")
-        {
-            details.Add(new ActivityDetail
-            {
-                WorkoutSessionId = sessionId,
-                Key = "distance",
-                Value = distance.ToString()
-            });
-
-            details.Add(new ActivityDetail
-            {
-                WorkoutSessionId = sessionId,
-                Key = "duration",
-                Value = duration.ToString()
-            });
-        }
-        else if (activity == "Yoga")
-        {
-            details.Add(new ActivityDetail
-            {
-                WorkoutSessionId = sessionId,
-                Key = "duration",
-                Value = duration.ToString()
-            });
-
-            details.Add(new ActivityDetail
-            {
-                WorkoutSessionId = sessionId,
-                Key = "style",
-                Value = style
-            });
-        }
-        else if (activity is "Team Sport" or "Tennis")
-        {
-            details.Add(new ActivityDetail
-            {
-                WorkoutSessionId = sessionId,
-                Key = "duration",
-                Value = duration.ToString()
-            });
-
-            details.Add(new ActivityDetail
-            {
-                WorkoutSessionId = sessionId,
-                Key = "opponent",
-                Value = opponent
-            });
-
-            details.Add(new ActivityDetail
-            {
-                WorkoutSessionId = sessionId,
-                Key = "result",
-                Value = result
-            });
-        }
-        else
-        {
-            details.Add(new ActivityDetail
-            {
-                WorkoutSessionId = sessionId,
-                Key = "duration",
-                Value = duration.ToString()
-            });
-        }
+                WorkoutSessionId = session.Id,
+                ActivityFieldId = field.Id,
+                Value = field.FieldType == "Boolean"
+                    ? booleanValues[field.Id].ToString()
+                    : fieldValues[field.Id]
+            })
+            .ToList();
 
         Db.ActivityDetails.AddRange(details);
-        Db.SaveChanges();
-    }
+        await Db.SaveChangesAsync();
 
-    private class ExerciseEntry
-    {
-        public string Name { get; set; } = "";
-        public int Sets { get; set; } = 3;
-        public int Reps { get; set; } = 10;
-        public double Weight { get; set; }
+        Nav.NavigateTo("/workouts");
     }
 }
