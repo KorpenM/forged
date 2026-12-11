@@ -22,33 +22,7 @@ namespace Forged.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("Forged.Models.ActivityDetail", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Key")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("Value")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<int>("WorkoutSessionId")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("WorkoutSessionId");
-
-                    b.ToTable("ActivityDetails");
-                });
-
-            modelBuilder.Entity("Forged.Models.ActivityType", b =>
+            modelBuilder.Entity("Forged.Models.Activity.ActivityCategory", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -70,20 +44,20 @@ namespace Forged.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("ActivityTypes");
+                    b.ToTable("ActivityCategories");
 
                     b.HasData(
                         new
                         {
                             Id = 1,
                             IsDefault = true,
-                            Name = "Gym"
+                            Name = "Sports"
                         },
                         new
                         {
                             Id = 2,
                             IsDefault = true,
-                            Name = "Home Workout"
+                            Name = "Running"
                         },
                         new
                         {
@@ -95,47 +69,464 @@ namespace Forged.Migrations
                         {
                             Id = 4,
                             IsDefault = true,
-                            Name = "Running"
+                            Name = "Strength Training"
                         },
                         new
                         {
                             Id = 5,
                             IsDefault = true,
-                            Name = "Cycling"
+                            Name = "Martial Arts"
                         },
                         new
                         {
                             Id = 6,
                             IsDefault = true,
-                            Name = "Yoga"
+                            Name = "Swimming"
                         },
                         new
                         {
                             Id = 7,
                             IsDefault = true,
-                            Name = "Team Sport"
+                            Name = "Cycling"
+                        });
+                });
+
+            modelBuilder.Entity("Forged.Models.Activity.ActivityDetail", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ActivityFieldId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("GroupIndex")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("WorkoutSessionId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActivityFieldId");
+
+                    b.HasIndex("WorkoutSessionId");
+
+                    b.ToTable("ActivityDetails");
+                });
+
+            modelBuilder.Entity("Forged.Models.Activity.ActivityField", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ActivityTypeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FieldType")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("GroupName")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsRequired")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActivityTypeId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("ActivityFields");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            ActivityTypeId = 6,
+                            FieldType = "Text",
+                            GroupName = "Exercise",
+                            IsRequired = false,
+                            Label = "Exercise",
+                            Name = "exercise",
+                            SortOrder = 1
+                        },
+                        new
+                        {
+                            Id = 2,
+                            ActivityTypeId = 6,
+                            FieldType = "Number",
+                            GroupName = "Exercise",
+                            IsRequired = false,
+                            Label = "Sets",
+                            Name = "sets",
+                            SortOrder = 2
+                        },
+                        new
+                        {
+                            Id = 3,
+                            ActivityTypeId = 6,
+                            FieldType = "Number",
+                            GroupName = "Exercise",
+                            IsRequired = false,
+                            Label = "Reps",
+                            Name = "reps",
+                            SortOrder = 3
+                        },
+                        new
+                        {
+                            Id = 4,
+                            ActivityTypeId = 6,
+                            FieldType = "Number",
+                            GroupName = "Exercise",
+                            IsRequired = false,
+                            Label = "Weight (kg)",
+                            Name = "weight",
+                            SortOrder = 4
+                        },
+                        new
+                        {
+                            Id = 5,
+                            ActivityTypeId = 4,
+                            FieldType = "Number",
+                            IsRequired = false,
+                            Label = "Distance (km)",
+                            Name = "distance",
+                            SortOrder = 1
+                        },
+                        new
+                        {
+                            Id = 6,
+                            ActivityTypeId = 4,
+                            FieldType = "Number",
+                            IsRequired = false,
+                            Label = "Duration (minutes)",
+                            Name = "duration",
+                            SortOrder = 2
+                        },
+                        new
+                        {
+                            Id = 7,
+                            ActivityTypeId = 9,
+                            FieldType = "Number",
+                            IsRequired = false,
+                            Label = "Distance (km)",
+                            Name = "distance",
+                            SortOrder = 1
                         },
                         new
                         {
                             Id = 8,
+                            ActivityTypeId = 9,
+                            FieldType = "Number",
+                            IsRequired = false,
+                            Label = "Duration (minutes)",
+                            Name = "duration",
+                            SortOrder = 2
+                        },
+                        new
+                        {
+                            Id = 9,
+                            ActivityTypeId = 8,
+                            FieldType = "Number",
+                            IsRequired = false,
+                            Label = "Distance (meters)",
+                            Name = "distance",
+                            SortOrder = 1
+                        },
+                        new
+                        {
+                            Id = 10,
+                            ActivityTypeId = 8,
+                            FieldType = "Number",
+                            IsRequired = false,
+                            Label = "Duration (minutes)",
+                            Name = "duration",
+                            SortOrder = 2
+                        },
+                        new
+                        {
+                            Id = 11,
+                            ActivityTypeId = 1,
+                            FieldType = "Number",
+                            IsRequired = false,
+                            Label = "Duration (minutes)",
+                            Name = "duration",
+                            SortOrder = 1
+                        },
+                        new
+                        {
+                            Id = 12,
+                            ActivityTypeId = 1,
+                            FieldType = "Text",
+                            IsRequired = false,
+                            Label = "Opponent",
+                            Name = "opponent",
+                            SortOrder = 2
+                        },
+                        new
+                        {
+                            Id = 13,
+                            ActivityTypeId = 1,
+                            FieldType = "Text",
+                            IsRequired = false,
+                            Label = "Result",
+                            Name = "result",
+                            SortOrder = 3
+                        },
+                        new
+                        {
+                            Id = 14,
+                            ActivityTypeId = 2,
+                            FieldType = "Number",
+                            IsRequired = false,
+                            Label = "Duration (minutes)",
+                            Name = "duration",
+                            SortOrder = 1
+                        },
+                        new
+                        {
+                            Id = 15,
+                            ActivityTypeId = 2,
+                            FieldType = "Number",
+                            IsRequired = false,
+                            Label = "Points scored",
+                            Name = "points",
+                            SortOrder = 2
+                        },
+                        new
+                        {
+                            Id = 16,
+                            ActivityTypeId = 3,
+                            FieldType = "Number",
+                            IsRequired = false,
+                            Label = "Duration (minutes)",
+                            Name = "duration",
+                            SortOrder = 1
+                        },
+                        new
+                        {
+                            Id = 17,
+                            ActivityTypeId = 3,
+                            FieldType = "Text",
+                            IsRequired = false,
+                            Label = "Opponent",
+                            Name = "opponent",
+                            SortOrder = 2
+                        },
+                        new
+                        {
+                            Id = 18,
+                            ActivityTypeId = 5,
+                            FieldType = "Text",
+                            GroupName = "Exercise",
+                            IsRequired = false,
+                            Label = "Exercise",
+                            Name = "exercise",
+                            SortOrder = 1
+                        },
+                        new
+                        {
+                            Id = 19,
+                            ActivityTypeId = 5,
+                            FieldType = "Number",
+                            GroupName = "Exercise",
+                            IsRequired = false,
+                            Label = "Sets",
+                            Name = "sets",
+                            SortOrder = 2
+                        },
+                        new
+                        {
+                            Id = 20,
+                            ActivityTypeId = 5,
+                            FieldType = "Number",
+                            GroupName = "Exercise",
+                            IsRequired = false,
+                            Label = "Reps",
+                            Name = "reps",
+                            SortOrder = 3
+                        },
+                        new
+                        {
+                            Id = 21,
+                            ActivityTypeId = 7,
+                            FieldType = "Number",
+                            IsRequired = false,
+                            Label = "Rounds",
+                            Name = "rounds",
+                            SortOrder = 1
+                        },
+                        new
+                        {
+                            Id = 22,
+                            ActivityTypeId = 7,
+                            FieldType = "Number",
+                            IsRequired = false,
+                            Label = "Duration (minutes)",
+                            Name = "duration",
+                            SortOrder = 2
+                        });
+                });
+
+            modelBuilder.Entity("Forged.Models.Activity.ActivityFieldOverride", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ActivityFieldId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FieldType")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<bool?>("IsRequired")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Label")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActivityFieldId");
+
+                    b.HasIndex("UserId", "ActivityFieldId")
+                        .IsUnique();
+
+                    b.ToTable("ActivityFieldOverrides");
+                });
+
+            modelBuilder.Entity("Forged.Models.Activity.ActivityType", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ActivityCategoryId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActivityCategoryId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("ActivityTypes");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            ActivityCategoryId = 1,
+                            IsDefault = true,
+                            Name = "Football"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            ActivityCategoryId = 1,
+                            IsDefault = true,
+                            Name = "Basketball"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            ActivityCategoryId = 1,
                             IsDefault = true,
                             Name = "Tennis"
                         },
                         new
                         {
-                            Id = 9,
+                            Id = 4,
+                            ActivityCategoryId = 2,
+                            IsDefault = true,
+                            Name = "Running"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            ActivityCategoryId = 3,
+                            IsDefault = true,
+                            Name = "Calisthenics"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            ActivityCategoryId = 4,
+                            IsDefault = true,
+                            Name = "Strength Training"
+                        },
+                        new
+                        {
+                            Id = 7,
+                            ActivityCategoryId = 5,
+                            IsDefault = true,
+                            Name = "Boxing"
+                        },
+                        new
+                        {
+                            Id = 8,
+                            ActivityCategoryId = 6,
                             IsDefault = true,
                             Name = "Swimming"
                         },
                         new
                         {
-                            Id = 10,
+                            Id = 9,
+                            ActivityCategoryId = 7,
                             IsDefault = true,
-                            Name = "Other"
+                            Name = "Cycling"
                         });
                 });
 
-            modelBuilder.Entity("Forged.Models.ApplicationUser", b =>
+            modelBuilder.Entity("Forged.Models.User.ApplicationUser", b =>
                 {
                     b.Property<string>("Id")
                         .HasColumnType("nvarchar(450)");
@@ -207,7 +598,7 @@ namespace Forged.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
-            modelBuilder.Entity("Forged.Models.WorkoutSession", b =>
+            modelBuilder.Entity("Forged.Models.Workout.WorkoutSession", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -374,35 +765,99 @@ namespace Forged.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
-            modelBuilder.Entity("Forged.Models.ActivityDetail", b =>
+            modelBuilder.Entity("Forged.Models.Activity.ActivityCategory", b =>
                 {
-                    b.HasOne("Forged.Models.WorkoutSession", "WorkoutSession")
+                    b.HasOne("Forged.Models.User.ApplicationUser", "User")
+                        .WithMany("ActivityCategories")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Forged.Models.Activity.ActivityDetail", b =>
+                {
+                    b.HasOne("Forged.Models.Activity.ActivityField", "ActivityField")
+                        .WithMany()
+                        .HasForeignKey("ActivityFieldId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Forged.Models.Workout.WorkoutSession", "WorkoutSession")
                         .WithMany("ActivityDetails")
                         .HasForeignKey("WorkoutSessionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.Navigation("ActivityField");
+
                     b.Navigation("WorkoutSession");
                 });
 
-            modelBuilder.Entity("Forged.Models.ActivityType", b =>
+            modelBuilder.Entity("Forged.Models.Activity.ActivityField", b =>
                 {
-                    b.HasOne("Forged.Models.ApplicationUser", "User")
+                    b.HasOne("Forged.Models.Activity.ActivityType", "ActivityType")
+                        .WithMany("ActivityFields")
+                        .HasForeignKey("ActivityTypeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Forged.Models.User.ApplicationUser", "User")
                         .WithMany()
-                        .HasForeignKey("UserId");
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ActivityType");
 
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("Forged.Models.WorkoutSession", b =>
+            modelBuilder.Entity("Forged.Models.Activity.ActivityFieldOverride", b =>
                 {
-                    b.HasOne("Forged.Models.ActivityType", "ActivityType")
+                    b.HasOne("Forged.Models.Activity.ActivityField", "ActivityField")
+                        .WithMany()
+                        .HasForeignKey("ActivityFieldId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Forged.Models.User.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ActivityField");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Forged.Models.Activity.ActivityType", b =>
+                {
+                    b.HasOne("Forged.Models.Activity.ActivityCategory", "ActivityCategory")
+                        .WithMany("ActivityTypes")
+                        .HasForeignKey("ActivityCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Forged.Models.User.ApplicationUser", "User")
+                        .WithMany("ActivityTypes")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ActivityCategory");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Forged.Models.Workout.WorkoutSession", b =>
+                {
+                    b.HasOne("Forged.Models.Activity.ActivityType", "ActivityType")
                         .WithMany("WorkoutSessions")
                         .HasForeignKey("ActivityTypeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Forged.Models.ApplicationUser", "User")
+                    b.HasOne("Forged.Models.User.ApplicationUser", "User")
                         .WithMany("WorkoutSessions")
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -424,7 +879,7 @@ namespace Forged.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<string>", b =>
                 {
-                    b.HasOne("Forged.Models.ApplicationUser", null)
+                    b.HasOne("Forged.Models.User.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -433,7 +888,7 @@ namespace Forged.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<string>", b =>
                 {
-                    b.HasOne("Forged.Models.ApplicationUser", null)
+                    b.HasOne("Forged.Models.User.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -448,7 +903,7 @@ namespace Forged.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("Forged.Models.ApplicationUser", null)
+                    b.HasOne("Forged.Models.User.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -457,24 +912,35 @@ namespace Forged.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<string>", b =>
                 {
-                    b.HasOne("Forged.Models.ApplicationUser", null)
+                    b.HasOne("Forged.Models.User.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Forged.Models.ActivityType", b =>
+            modelBuilder.Entity("Forged.Models.Activity.ActivityCategory", b =>
                 {
+                    b.Navigation("ActivityTypes");
+                });
+
+            modelBuilder.Entity("Forged.Models.Activity.ActivityType", b =>
+                {
+                    b.Navigation("ActivityFields");
+
                     b.Navigation("WorkoutSessions");
                 });
 
-            modelBuilder.Entity("Forged.Models.ApplicationUser", b =>
+            modelBuilder.Entity("Forged.Models.User.ApplicationUser", b =>
                 {
+                    b.Navigation("ActivityCategories");
+
+                    b.Navigation("ActivityTypes");
+
                     b.Navigation("WorkoutSessions");
                 });
 
-            modelBuilder.Entity("Forged.Models.WorkoutSession", b =>
+            modelBuilder.Entity("Forged.Models.Workout.WorkoutSession", b =>
                 {
                     b.Navigation("ActivityDetails");
                 });

@@ -32,6 +32,12 @@
             }
         </select>
     </div>
+    @if (!string.IsNullOrEmpty(validationMessage))
+    {
+        <div class="alert alert-danger">
+            @validationMessage
+        </div>
+    }
 
     @if (regularFields.Count > 0 || groupedFields.Count > 0)
     {
@@ -125,15 +131,17 @@
 
 @code {
     private WorkoutSession session = new();
-    private List<ActivityType> activityTypes = new();
+    private string validationMessage = "";
 
+    private List<ActivityType> activityTypes = new();
     private List<ActivityField> regularFields = new();
 
     private Dictionary<int, string> regularValues = new();
     private Dictionary<int, bool> regularBooleanValues = new();
-
     private Dictionary<string, List<ActivityField>> groupedFieldDefinitions = new();
     private Dictionary<string, List<FieldGroup>> groupedFields = new();
+
+
 
     private class FieldGroup
     {
@@ -158,6 +166,8 @@
         groupedFields.Clear();
 
         if (session.ActivityTypeId <= 0)
+            return;
+        if (!ValidateRequiredFields())
             return;
 
         var authState = await AuthStateProvider.GetAuthenticationStateAsync();
@@ -332,5 +342,53 @@
         await Db.SaveChangesAsync();
 
         Nav.NavigateTo("/workouts");
+    }
+
+    private bool ValidateRequiredFields()
+    {
+        validationMessage = "";
+
+        foreach (var field in regularFields.Where(f => f.IsRequired))
+        {
+            if (field.FieldType == "Boolean")
+            {
+                if (!regularBooleanValues[field.Id])
+                {
+                    validationMessage = $"{field.Label} is required.";
+                    return false;
+                }
+            }
+            else if (string.IsNullOrWhiteSpace(regularValues[field.Id]))
+            {
+                validationMessage = $"{field.Label} is required.";
+                return false;
+            }
+        }
+
+        foreach (var groupEntry in groupedFields)
+        {
+            foreach (var group in groupEntry.Value)
+            {
+                foreach (var field in groupedFieldDefinitions[groupEntry.Key]
+                             .Where(f => f.IsRequired))
+                {
+                    if (field.FieldType == "Boolean")
+                    {
+                        if (!group.BooleanValues[field.Id])
+                        {
+                            validationMessage = $"{field.Label} is required.";
+                            return false;
+                        }
+                    }
+                    else if (string.IsNullOrWhiteSpace(group.Values[field.Id]))
+                    {
+                        validationMessage = $"{field.Label} is required.";
+                        return false;
+                    }
+                }
+            }
+        }
+
+        return true;
     }
 }

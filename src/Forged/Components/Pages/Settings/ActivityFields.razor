@@ -72,6 +72,10 @@
                        @onchange="e => SetEnabled(field.Id, e.Value)" />
                 <label class="form-check-label">Enabled</label>
             </div>
+            <button class="btn btn-outline-secondary btn-sm mt-3"
+                    @onclick="() => ResetField(field.Id)">
+                Reset to default
+            </button>
         </div>
     }
 }
@@ -199,5 +203,16 @@
             fieldOverride.IsEnabled = result;
             await Db.SaveChangesAsync();
         }
+    }
+
+    private async Task ResetField(int fieldId)
+    {
+        if (!fieldOverrides.TryGetValue(fieldId, out var fieldOverride))
+            return;
+
+        Db.ActivityFieldOverrides.Remove(fieldOverride);
+        fieldOverrides.Remove(fieldId);
+
+        await Db.SaveChangesAsync();
     }
 }
