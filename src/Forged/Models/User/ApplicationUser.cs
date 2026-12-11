@@ -1,6 +1,8 @@
 ﻿using Microsoft.AspNetCore.Identity;
+using Forged.Models.Activity;
+using Forged.Models.Workout;
 
-namespace Forged.Models;
+namespace Forged.Models.User;
 
 public class ApplicationUser : IdentityUser
 {
@@ -10,4 +12,10 @@ public class ApplicationUser : IdentityUser
 
     public ICollection<WorkoutSession> WorkoutSessions { get; set; }
         = new List<WorkoutSession>();
+
+    public ICollection<ActivityCategory> ActivityCategories { get; set; }
+        = new List<ActivityCategory>();
+
+    public ICollection<ActivityType> ActivityTypes { get; set; }
+        = new List<ActivityType>();
 }

@@ -1,4 +1,7 @@
-﻿namespace Forged.Models;
+﻿using Forged.Models.Activity;
+using Forged.Models.User;
+
+namespace Forged.Models;
 
 public class ActivityCategory
 {

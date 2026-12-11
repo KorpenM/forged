@@ -1,4 +1,7 @@
-﻿namespace Forged.Models;
+﻿using Forged.Models.User;
+using Forged.Models.Workout;
+
+namespace Forged.Models.Activity;
 
 public class ActivityType
 {

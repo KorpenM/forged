@@ -1,6 +1,8 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using Forged.Models.Activity;
+using Forged.Models.User;
+using System.ComponentModel.DataAnnotations;
 
-namespace Forged.Models;
+namespace Forged.Models.Workout;
 
 public class WorkoutSession
 {

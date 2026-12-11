@@ -1,4 +1,7 @@
-﻿namespace Forged.Models;
+﻿
+using Forged.Models.User;
+
+namespace Forged.Models.Activity;
 
 public class ActivityField
 {
@@ -7,6 +10,10 @@ public class ActivityField
     // Koppling till aktivitet
     public int ActivityTypeId { get; set; }
     public ActivityType? ActivityType { get; set; }
+
+    // Ägare: null innebär standardfält
+    public string? UserId { get; set; }
+    public ApplicationUser? User { get; set; }
 
     // Fältets namn och etikett
     public string Name { get; set; } = string.Empty;

@@ -1,4 +1,6 @@
-﻿namespace Forged.Models
+﻿using Forged.Models.Workout;
+
+namespace Forged.Models.Activity
 {
     public class ActivityDetail
     {

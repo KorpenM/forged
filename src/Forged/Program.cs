@@ -1,6 +1,6 @@
 using Forged.Components;
+using Forged.Models.User;
 using Forged.Data;
-using Forged.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 

@@ -1,4 +1,7 @@
 ﻿using Forged.Models;
+using Forged.Models.User;
+using Forged.Models.Activity;
+using Forged.Models.Workout;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
@@ -78,5 +81,26 @@ public class ForgedDbContext : IdentityDbContext<ApplicationUser>
             .WithMany(a => a.ActivityFields)
             .HasForeignKey(f => f.ActivityTypeId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // ActivityCategory -> ApplicationUser
+        modelBuilder.Entity<ActivityCategory>()
+            .HasOne(c => c.User)
+            .WithMany(u => u.ActivityCategories)
+            .HasForeignKey(c => c.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // ActivityType -> ApplicationUser
+        modelBuilder.Entity<ActivityType>()
+            .HasOne(a => a.User)
+            .WithMany(u => u.ActivityTypes)
+            .HasForeignKey(a => a.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // ActivityField -> ApplicationUser
+        modelBuilder.Entity<ActivityField>()
+            .HasOne(f => f.User)
+            .WithMany()
+            .HasForeignKey(f => f.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
