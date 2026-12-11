@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "dgSpecHash": "LaRiCYa5yog=",
+  "dgSpecHash": "MrbEXvlCjEA=",
   "success": true,
   "projectFilePath": "C:\\Dev\\forged_v2\\src\\Forged\\Forged.csproj",
   "expectedPackageFiles": [
@@ -10,6 +10,7 @@
     "C:\\Users\\magnu\\.nuget\\packages\\microsoft.aspnetcore.app.internal.assets\\10.0.16\\microsoft.aspnetcore.app.internal.assets.10.0.16.nupkg.sha512",
     "C:\\Users\\magnu\\.nuget\\packages\\microsoft.aspnetcore.diagnostics.entityframeworkcore\\10.0.16\\microsoft.aspnetcore.diagnostics.entityframeworkcore.10.0.16.nupkg.sha512",
     "C:\\Users\\magnu\\.nuget\\packages\\microsoft.aspnetcore.identity.entityframeworkcore\\10.0.16\\microsoft.aspnetcore.identity.entityframeworkcore.10.0.16.nupkg.sha512",
+    "C:\\Users\\magnu\\.nuget\\packages\\microsoft.aspnetcore.identity.ui\\10.0.16\\microsoft.aspnetcore.identity.ui.10.0.16.nupkg.sha512",
     "C:\\Users\\magnu\\.nuget\\packages\\microsoft.bcl.asyncinterfaces\\8.0.0\\microsoft.bcl.asyncinterfaces.8.0.0.nupkg.sha512",
     "C:\\Users\\magnu\\.nuget\\packages\\microsoft.bcl.cryptography\\9.0.4\\microsoft.bcl.cryptography.9.0.4.nupkg.sha512",
     "C:\\Users\\magnu\\.nuget\\packages\\microsoft.build.framework\\18.0.2\\microsoft.build.framework.18.0.2.nupkg.sha512",
@@ -33,6 +34,7 @@
     "C:\\Users\\magnu\\.nuget\\packages\\microsoft.entityframeworkcore.sqlserver\\10.0.3\\microsoft.entityframeworkcore.sqlserver.10.0.3.nupkg.sha512",
     "C:\\Users\\magnu\\.nuget\\packages\\microsoft.entityframeworkcore.tools\\10.0.16\\microsoft.entityframeworkcore.tools.10.0.16.nupkg.sha512",
     "C:\\Users\\magnu\\.nuget\\packages\\microsoft.extensions.dependencymodel\\10.0.16\\microsoft.extensions.dependencymodel.10.0.16.nupkg.sha512",
+    "C:\\Users\\magnu\\.nuget\\packages\\microsoft.extensions.fileproviders.embedded\\10.0.16\\microsoft.extensions.fileproviders.embedded.10.0.16.nupkg.sha512",
     "C:\\Users\\magnu\\.nuget\\packages\\microsoft.identity.client\\4.73.1\\microsoft.identity.client.4.73.1.nupkg.sha512",
     "C:\\Users\\magnu\\.nuget\\packages\\microsoft.identity.client.extensions.msal\\4.73.1\\microsoft.identity.client.extensions.msal.4.73.1.nupkg.sha512",
     "C:\\Users\\magnu\\.nuget\\packages\\microsoft.identitymodel.abstractions\\7.7.1\\microsoft.identitymodel.abstractions.7.7.1.nupkg.sha512",

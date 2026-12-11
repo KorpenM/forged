@@ -279,69 +279,85 @@
         if (session.ActivityTypeId <= 0)
             return;
 
-        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        validationMessage = "";
 
-        var userId = authState.User.FindFirst(
-            System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-
-        if (string.IsNullOrEmpty(userId))
-            return;
-
-        session.UserId = userId;
-
-        Db.WorkoutSessions.Add(session);
-        await Db.SaveChangesAsync();
-
-        var details = new List<ActivityDetail>();
-
-        foreach (var field in regularFields)
+        try
         {
-            var value = field.FieldType == "Boolean"
-                ? regularBooleanValues[field.Id].ToString()
-                : regularValues[field.Id];
+            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
 
-            if (field.FieldType == "Boolean" ||
-                !string.IsNullOrWhiteSpace(value))
+            var userId = authState.User.FindFirst(
+                System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
+            if (string.IsNullOrEmpty(userId))
             {
-                details.Add(new ActivityDetail
-                {
-                    WorkoutSessionId = session.Id,
-                    ActivityFieldId = field.Id,
-                    GroupIndex = 0,
-                    Value = value
-                });
+                validationMessage = "You must be logged in to save a workout.";
+                return;
             }
-        }
 
-        foreach (var groupEntry in groupedFields)
-        {
-            foreach (var group in groupEntry.Value)
+            session.UserId = userId;
+
+            await using var transaction = await Db.Database.BeginTransactionAsync();
+
+            Db.WorkoutSessions.Add(session);
+            await Db.SaveChangesAsync();
+
+            var details = new List<ActivityDetail>();
+
+            foreach (var field in regularFields)
             {
-                foreach (var field in groupedFieldDefinitions[groupEntry.Key])
-                {
-                    var value = field.FieldType == "Boolean"
-                        ? group.BooleanValues[field.Id].ToString()
-                        : group.Values[field.Id];
+                var value = field.FieldType == "Boolean"
+                    ? regularBooleanValues.GetValueOrDefault(field.Id, false).ToString()
+                    : regularValues.GetValueOrDefault(field.Id, "");
 
-                    if (field.FieldType == "Boolean" ||
-                        !string.IsNullOrWhiteSpace(value))
+                if (field.FieldType == "Boolean" ||
+                    !string.IsNullOrWhiteSpace(value))
+                {
+                    details.Add(new ActivityDetail
                     {
-                        details.Add(new ActivityDetail
+                        WorkoutSessionId = session.Id,
+                        ActivityFieldId = field.Id,
+                        GroupIndex = 0,
+                        Value = value
+                    });
+                }
+            }
+
+            foreach (var groupEntry in groupedFields)
+            {
+                foreach (var group in groupEntry.Value)
+                {
+                    foreach (var field in groupedFieldDefinitions[groupEntry.Key])
+                    {
+                        var value = field.FieldType == "Boolean"
+                            ? group.BooleanValues.GetValueOrDefault(field.Id, false).ToString()
+                            : group.Values.GetValueOrDefault(field.Id, "");
+
+                        if (field.FieldType == "Boolean" ||
+                            !string.IsNullOrWhiteSpace(value))
                         {
-                            WorkoutSessionId = session.Id,
-                            ActivityFieldId = field.Id,
-                            GroupIndex = group.Index,
-                            Value = value
-                        });
+                            details.Add(new ActivityDetail
+                            {
+                                WorkoutSessionId = session.Id,
+                                ActivityFieldId = field.Id,
+                                GroupIndex = group.Index,
+                                Value = value
+                            });
+                        }
                     }
                 }
             }
+
+            Db.ActivityDetails.AddRange(details);
+            await Db.SaveChangesAsync();
+
+            await transaction.CommitAsync();
+
+            Nav.NavigateTo("/workouts");
         }
-
-        Db.ActivityDetails.AddRange(details);
-        await Db.SaveChangesAsync();
-
-        Nav.NavigateTo("/workouts");
+        catch (Exception ex)
+        {
+            validationMessage = $"Could not save workout: {ex.Message}";
+        }
     }
 
     private bool ValidateRequiredFields()
