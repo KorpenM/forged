@@ -1,0 +1,43 @@
+﻿@page "/settings/activity-fields"
+@rendermode InteractiveServer
+@using Forged.Data
+@using Forged.Models.Activity
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.EntityFrameworkCore
+@inject ForgedDbContext Db
+@inject AuthenticationStateProvider AuthStateProvider
+
+<PageTitle>Activity Fields | FORGED</PageTitle>
+
+<h3>Customize Activity Fields</h3>
+
+<p>Choose an activity to customize its fields.</p>
+
+@code {
+    private List<ActivityCategory> categories = new();
+    private List<ActivityType> activityTypes = new();
+
+    private int selectedCategoryId;
+    private int selectedActivityTypeId;
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        categories = await Db.ActivityCategories
+            .AsNoTracking()
+            .OrderBy(c => c.Name)
+            .ToListAsync();
+    }
+
+    private async Task CategoryChanged()
+    {
+        selectedActivityTypeId = 0;
+
+        activityTypes = await Db.ActivityTypes
+            .AsNoTracking()
+            .Where(a => a.ActivityCategoryId == selectedCategoryId)
+            .OrderBy(a => a.Name)
+            .ToListAsync();
+    }
+
+}
