@@ -1,6 +1,5 @@
 ﻿@page "/workouts/create"
 @rendermode InteractiveServer
-@using System.Globalization
 @using Forged.Data
 @using Forged.Models.Activity
 @using Forged.Models.Workout
@@ -34,11 +33,11 @@
         </select>
     </div>
 
-    @if (selectedFields.Count > 0)
+    @if (regularFields.Count > 0 || groupedFields.Count > 0)
     {
         <hr class="divider" />
 
-        @foreach (var field in selectedFields)
+        @foreach (var field in regularFields)
         {
             <div class="form-group" @key="field.Id">
                 <label class="form-label">@field.Label</label>
@@ -46,18 +45,65 @@
                 @if (field.FieldType == "Number")
                 {
                     <input class="form-control" type="number"
-                           @bind="fieldValues[field.Id]" />
+                           @bind="regularValues[field.Id]" />
                 }
                 else if (field.FieldType == "Boolean")
                 {
                     <input type="checkbox"
-                           @bind="booleanValues[field.Id]" />
+                           @bind="regularBooleanValues[field.Id]" />
                 }
                 else
                 {
                     <input class="form-control" type="text"
-                           @bind="fieldValues[field.Id]" />
+                           @bind="regularValues[field.Id]" />
                 }
+            </div>
+        }
+
+        @foreach (var groupEntry in groupedFields)
+        {
+            <div class="form-group">
+                <h3>@groupEntry.Key</h3>
+
+                @foreach (var group in groupEntry.Value)
+                {
+                    <div class="card" @key="group.Index">
+                        <h4>@groupEntry.Key @(group.Index + 1)</h4>
+
+                        @foreach (var field in groupedFieldDefinitions[groupEntry.Key])
+                        {
+                            <div class="form-group" @key="field.Id">
+                                <label class="form-label">@field.Label</label>
+
+                                @if (field.FieldType == "Number")
+                                {
+                                    <input class="form-control" type="number"
+                                           @bind="group.Values[field.Id]" />
+                                }
+                                else if (field.FieldType == "Boolean")
+                                {
+                                    <input type="checkbox"
+                                           @bind="group.BooleanValues[field.Id]" />
+                                }
+                                else
+                                {
+                                    <input class="form-control" type="text"
+                                           @bind="group.Values[field.Id]" />
+                                }
+                            </div>
+                        }
+
+                        <button type="button" class="btn-secondary"
+                                @onclick="() => RemoveGroup(groupEntry.Key, group.Index)">
+                            Remove
+                        </button>
+                    </div>
+                }
+
+                <button type="button" class="btn-secondary"
+                        @onclick="() => AddGroup(groupEntry.Key)">
+                    + Add @groupEntry.Key
+                </button>
             </div>
         }
     }
@@ -80,10 +126,21 @@
 @code {
     private WorkoutSession session = new();
     private List<ActivityType> activityTypes = new();
-    private List<ActivityField> selectedFields = new();
 
-    private Dictionary<int, string> fieldValues = new();
-    private Dictionary<int, bool> booleanValues = new();
+    private List<ActivityField> regularFields = new();
+
+    private Dictionary<int, string> regularValues = new();
+    private Dictionary<int, bool> regularBooleanValues = new();
+
+    private Dictionary<string, List<ActivityField>> groupedFieldDefinitions = new();
+    private Dictionary<string, List<FieldGroup>> groupedFields = new();
+
+    private class FieldGroup
+    {
+        public int Index { get; set; }
+        public Dictionary<int, string> Values { get; set; } = new();
+        public Dictionary<int, bool> BooleanValues { get; set; } = new();
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -94,23 +151,78 @@
 
     private async Task LoadFields()
     {
-        selectedFields.Clear();
-        fieldValues.Clear();
-        booleanValues.Clear();
+        regularFields.Clear();
+        regularValues.Clear();
+        regularBooleanValues.Clear();
+        groupedFieldDefinitions.Clear();
+        groupedFields.Clear();
 
         if (session.ActivityTypeId <= 0)
             return;
 
-        selectedFields = await Db.ActivityFields
+        var fields = await Db.ActivityFields
             .Where(f => f.ActivityTypeId == session.ActivityTypeId)
             .OrderBy(f => f.SortOrder)
             .ToListAsync();
 
-        foreach (var field in selectedFields)
+        regularFields = fields
+            .Where(f => string.IsNullOrEmpty(f.GroupName))
+            .ToList();
+
+        foreach (var field in regularFields)
         {
-            fieldValues[field.Id] = "";
-            booleanValues[field.Id] = false;
+            regularValues[field.Id] = "";
+            regularBooleanValues[field.Id] = false;
         }
+
+        var groupedDefinitions = fields
+            .Where(f => !string.IsNullOrEmpty(f.GroupName))
+            .GroupBy(f => f.GroupName!);
+
+        foreach (var definition in groupedDefinitions)
+        {
+            var name = definition.Key;
+            groupedFieldDefinitions[name] = definition.ToList();
+            groupedFields[name] = new List<FieldGroup>();
+
+            AddGroup(name);
+        }
+    }
+
+    private void AddGroup(string groupName)
+    {
+        if (!groupedFields.ContainsKey(groupName))
+            return;
+
+        var group = new FieldGroup
+        {
+            Index = groupedFields[groupName].Count
+        };
+
+        foreach (var field in groupedFieldDefinitions[groupName])
+        {
+            group.Values[field.Id] = "";
+            group.BooleanValues[field.Id] = false;
+        }
+
+        groupedFields[groupName].Add(group);
+    }
+
+    private void RemoveGroup(string groupName, int index)
+    {
+        if (!groupedFields.ContainsKey(groupName))
+            return;
+
+        var groups = groupedFields[groupName];
+        var group = groups.FirstOrDefault(g => g.Index == index);
+
+        if (group == null)
+            return;
+
+        groups.Remove(group);
+
+        for (var i = 0; i < groups.Count; i++)
+            groups[i].Index = i;
     }
 
     private async Task Save()
@@ -119,6 +231,7 @@
             return;
 
         var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+
         var userId = authState.User.FindFirst(
             System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
 
@@ -130,19 +243,51 @@
         Db.WorkoutSessions.Add(session);
         await Db.SaveChangesAsync();
 
-        var details = selectedFields
-            .Where(field =>
-                field.FieldType == "Boolean" ||
-                !string.IsNullOrWhiteSpace(fieldValues[field.Id]))
-            .Select(field => new ActivityDetail
+        var details = new List<ActivityDetail>();
+
+        foreach (var field in regularFields)
+        {
+            var value = field.FieldType == "Boolean"
+                ? regularBooleanValues[field.Id].ToString()
+                : regularValues[field.Id];
+
+            if (field.FieldType == "Boolean" ||
+                !string.IsNullOrWhiteSpace(value))
             {
-                WorkoutSessionId = session.Id,
-                ActivityFieldId = field.Id,
-                Value = field.FieldType == "Boolean"
-                    ? booleanValues[field.Id].ToString()
-                    : fieldValues[field.Id]
-            })
-            .ToList();
+                details.Add(new ActivityDetail
+                {
+                    WorkoutSessionId = session.Id,
+                    ActivityFieldId = field.Id,
+                    GroupIndex = 0,
+                    Value = value
+                });
+            }
+        }
+
+        foreach (var groupEntry in groupedFields)
+        {
+            foreach (var group in groupEntry.Value)
+            {
+                foreach (var field in groupedFieldDefinitions[groupEntry.Key])
+                {
+                    var value = field.FieldType == "Boolean"
+                        ? group.BooleanValues[field.Id].ToString()
+                        : group.Values[field.Id];
+
+                    if (field.FieldType == "Boolean" ||
+                        !string.IsNullOrWhiteSpace(value))
+                    {
+                        details.Add(new ActivityDetail
+                        {
+                            WorkoutSessionId = session.Id,
+                            ActivityFieldId = field.Id,
+                            GroupIndex = group.Index,
+                            Value = value
+                        });
+                    }
+                }
+            }
+        }
 
         Db.ActivityDetails.AddRange(details);
         await Db.SaveChangesAsync();

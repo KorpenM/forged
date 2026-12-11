@@ -5,6 +5,7 @@ namespace Forged.Models.Activity;
 public class ActivityDetail
 {
     public int Id { get; set; }
+    public int GroupIndex { get; set; }
 
     public int WorkoutSessionId { get; set; }
     public WorkoutSession? WorkoutSession { get; set; }

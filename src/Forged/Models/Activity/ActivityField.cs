@@ -6,6 +6,7 @@ namespace Forged.Models.Activity;
 public class ActivityField
 {
     public int Id { get; set; }
+    public string? GroupName { get; set; }
 
     // Koppling till aktivitet
     public int ActivityTypeId { get; set; }

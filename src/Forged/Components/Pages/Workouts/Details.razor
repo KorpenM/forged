@@ -49,12 +49,12 @@ else
             </div>
         </div>
 
-        @if (details.Any())
+        @if (regularDetails.Any())
         {
             <hr class="divider" />
 
             <div class="detail-grid">
-                @foreach (var detail in details)
+                @foreach (var detail in regularDetails)
                 {
                     <div class="detail-item" @key="detail.Id">
                         <label>@(detail.ActivityField?.Label ?? "Unknown field")</label>
@@ -62,6 +62,29 @@ else
                     </div>
                 }
             </div>
+        }
+
+        @foreach (var group in groupedDetails)
+        {
+            <hr class="divider" />
+            <h3>@group.Key</h3>
+
+            @foreach (var exercise in group.Value)
+            {
+                <div class="card" @key="exercise.Key">
+                    <h4>@group.Key @(exercise.Key + 1)</h4>
+
+                    <div class="detail-grid">
+                        @foreach (var detail in exercise)
+                        {
+                            <div class="detail-item" @key="detail.Id">
+                                <label>@(detail.ActivityField?.Label ?? "Unknown field")</label>
+                                <span>@detail.Value</span>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
         }
 
         @if (!string.IsNullOrEmpty(session.Notes))
@@ -83,6 +106,20 @@ else
     private WorkoutSession? session;
     private List<ActivityDetail> details = new();
     private bool loading = true;
+
+    private IEnumerable<ActivityDetail> regularDetails =>
+        details.Where(d => string.IsNullOrEmpty(d.ActivityField?.GroupName));
+
+    private IEnumerable<(string Key, IOrderedEnumerable<IGrouping<int, ActivityDetail>> Value)> groupedDetails =>
+        details
+            .Where(d => !string.IsNullOrEmpty(d.ActivityField?.GroupName))
+            .GroupBy(d => d.ActivityField!.GroupName!)
+            .OrderBy(g => g.Key)
+            .Select(g => (
+                Key: g.Key,
+                Value: g.GroupBy(d => d.GroupIndex)
+                       .OrderBy(group => group.Key)
+            ));
 
     protected override async Task OnInitializedAsync()
     {
@@ -107,6 +144,7 @@ else
                 .Include(d => d.ActivityField)
                 .Where(d => d.WorkoutSessionId == Id)
                 .OrderBy(d => d.ActivityField!.SortOrder)
+                .ThenBy(d => d.GroupIndex)
                 .ToListAsync();
         }
 

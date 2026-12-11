@@ -49,6 +49,51 @@ public class ForgedDbContext : IdentityDbContext<ApplicationUser>
             new ActivityType { Id = 9, Name = "Cycling", ActivityCategoryId = 7, IsDefault = true }
         );
 
+
+        // Standardfält för aktiviteter
+        modelBuilder.Entity<ActivityField>().HasData(
+            // Strength Training – upprepningsbar övningsgrupp
+            new ActivityField { Id = 1, ActivityTypeId = 6, Name = "exercise", Label = "Exercise", FieldType = "Text", GroupName = "Exercise", SortOrder = 1 },
+            new ActivityField { Id = 2, ActivityTypeId = 6, Name = "sets", Label = "Sets", FieldType = "Number", GroupName = "Exercise", SortOrder = 2 },
+            new ActivityField { Id = 3, ActivityTypeId = 6, Name = "reps", Label = "Reps", FieldType = "Number", GroupName = "Exercise", SortOrder = 3 },
+            new ActivityField { Id = 4, ActivityTypeId = 6, Name = "weight", Label = "Weight (kg)", FieldType = "Number", GroupName = "Exercise", SortOrder = 4 },
+
+            // Running
+            new ActivityField { Id = 5, ActivityTypeId = 4, Name = "distance", Label = "Distance (km)", FieldType = "Number", SortOrder = 1 },
+            new ActivityField { Id = 6, ActivityTypeId = 4, Name = "duration", Label = "Duration (minutes)", FieldType = "Number", SortOrder = 2 },
+
+            // Cycling
+            new ActivityField { Id = 7, ActivityTypeId = 9, Name = "distance", Label = "Distance (km)", FieldType = "Number", SortOrder = 1 },
+            new ActivityField { Id = 8, ActivityTypeId = 9, Name = "duration", Label = "Duration (minutes)", FieldType = "Number", SortOrder = 2 },
+
+            // Swimming
+            new ActivityField { Id = 9, ActivityTypeId = 8, Name = "distance", Label = "Distance (meters)", FieldType = "Number", SortOrder = 1 },
+            new ActivityField { Id = 10, ActivityTypeId = 8, Name = "duration", Label = "Duration (minutes)", FieldType = "Number", SortOrder = 2 },
+
+            // Football
+            new ActivityField { Id = 11, ActivityTypeId = 1, Name = "duration", Label = "Duration (minutes)", FieldType = "Number", SortOrder = 1 },
+            new ActivityField { Id = 12, ActivityTypeId = 1, Name = "opponent", Label = "Opponent", FieldType = "Text", SortOrder = 2 },
+            new ActivityField { Id = 13, ActivityTypeId = 1, Name = "result", Label = "Result", FieldType = "Text", SortOrder = 3 },
+
+            // Basketball
+            new ActivityField { Id = 14, ActivityTypeId = 2, Name = "duration", Label = "Duration (minutes)", FieldType = "Number", SortOrder = 1 },
+            new ActivityField { Id = 15, ActivityTypeId = 2, Name = "points", Label = "Points scored", FieldType = "Number", SortOrder = 2 },
+
+            // Tennis
+            new ActivityField { Id = 16, ActivityTypeId = 3, Name = "duration", Label = "Duration (minutes)", FieldType = "Number", SortOrder = 1 },
+            new ActivityField { Id = 17, ActivityTypeId = 3, Name = "opponent", Label = "Opponent", FieldType = "Text", SortOrder = 2 },
+
+            // Calisthenics – upprepningsbara övningar
+            new ActivityField { Id = 18, ActivityTypeId = 5, Name = "exercise", Label = "Exercise", FieldType = "Text", GroupName = "Exercise", SortOrder = 1 },
+            new ActivityField { Id = 19, ActivityTypeId = 5, Name = "sets", Label = "Sets", FieldType = "Number", GroupName = "Exercise", SortOrder = 2 },
+            new ActivityField { Id = 20, ActivityTypeId = 5, Name = "reps", Label = "Reps", FieldType = "Number", GroupName = "Exercise", SortOrder = 3 },
+
+            // Boxing
+            new ActivityField { Id = 21, ActivityTypeId = 7, Name = "rounds", Label = "Rounds", FieldType = "Number", SortOrder = 1 },
+            new ActivityField { Id = 22, ActivityTypeId = 7, Name = "duration", Label = "Duration (minutes)", FieldType = "Number", SortOrder = 2 }
+        );
+
+
         // WorkoutSession -> User
         modelBuilder.Entity<WorkoutSession>()
             .HasOne(w => w.User)
