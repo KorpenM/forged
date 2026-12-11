@@ -1,8 +1,10 @@
 ﻿@page "/workouts"
 @rendermode InteractiveServer
 @using Forged.Data
-@using Forged.Models
-@inject AppDbContext Db
+@using Forged.Models.Activity
+@using Forged.Models.Workout
+@using Microsoft.EntityFrameworkCore
+@inject ForgedDbContext Db
 @inject NavigationManager Nav
 
 <PageTitle>FORGED – Workouts</PageTitle>
@@ -10,11 +12,16 @@
 <div class="page-header">
     <h1>Workouts</h1>
     <div style="display:flex;gap:12px;align-items:center;">
-        <select class="form-control" style="width:180px;" @bind="filterType" @bind:after="LoadWorkouts">
+        <select class="form-control"
+                style="width:180px;"
+                @bind="filterTypeId"
+                @bind:after="LoadWorkouts">
+
             <option value="">All Activities</option>
-            @foreach (var type in Enum.GetValues<ActivityType>())
+
+            @foreach (var type in activityTypes)
             {
-                <option value="@type">@GetActivityName(type)</option>
+                <option value="@type.Id">@type.Name</option>
             }
         </select>
         <a href="/workouts/create" class="btn-primary">+ Log Workout</a>
@@ -66,6 +73,8 @@ else
 
 @code {
     private List<WorkoutSession> workouts = new();
+    private List<ActivityType> activityTypes = new();
+    private int? filterTypeId;
 
     private bool showConfirm = false;
     private int deleteId;
@@ -74,12 +83,18 @@ else
 
     private void LoadWorkouts()
     {
-        var query = Db.WorkoutSessions.AsQueryable();
+        activityTypes = Db.ActivityTypes
+            .OrderBy(a => a.Name)
+            .ToList();
 
-        if (!string.IsNullOrEmpty(filterType) &&
-            Enum.TryParse<ActivityType>(filterType, out var type))
+        var query = Db.WorkoutSessions
+            .Include(w => w.ActivityType)
+            .AsQueryable();
+
+        if (filterTypeId.HasValue)
         {
-            query = query.Where(w => w.ActivityType == type);
+            query = query.Where(w =>
+                w.ActivityTypeId == filterTypeId.Value);
         }
 
         workouts = query
@@ -104,13 +119,6 @@ else
         LoadWorkouts();
     }
 
-    // private void LoadWorkouts()
-    // {
-    //     workouts = Db.WorkoutSessions
-    //         .OrderByDescending(w => w.Date)
-    //         .ToList();
-    // }
-
     private void Delete(int id)
     {
         var w = Db.WorkoutSessions.Find(id);
@@ -127,24 +135,13 @@ else
     }
 
 
-    private string GetBadgeClass(ActivityType? t) => t switch
+    private string GetBadgeClass(ActivityType? type)
     {
-        ActivityType.Gym => "badge-gym",
-        ActivityType.HomeWorkout => "badge-homeworkout",
-        ActivityType.Calisthenics => "badge-calisthenics",
-        ActivityType.Running => "badge-running",
-        ActivityType.Cycling => "badge-cycling",
-        ActivityType.Yoga => "badge-yoga",
-        ActivityType.TeamSport => "badge-teamsport",
-        ActivityType.Tennis => "badge-tennis",
-        ActivityType.Swimming => "badge-swimming",
-        _ => "badge-other"
-    };
+        return "badge-other";
+    }
 
-    private string GetActivityName(ActivityType? t) => t switch
+    private string GetActivityName(ActivityType? type)
     {
-        ActivityType.HomeWorkout => "Home Workout",
-        ActivityType.TeamSport => "Team Sport",
-        _ => t?.ToString() ?? "Unknown"
-    };
+        return type?.Name ?? "Unknown";
+    }
 }
