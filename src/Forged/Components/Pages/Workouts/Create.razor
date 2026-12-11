@@ -160,10 +160,49 @@
         if (session.ActivityTypeId <= 0)
             return;
 
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var userId = authState.User.FindFirst(
+            System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
+        if (string.IsNullOrEmpty(userId))
+            return;
+
         var fields = await Db.ActivityFields
-            .Where(f => f.ActivityTypeId == session.ActivityTypeId)
+            .AsNoTracking()
+            .Where(f =>
+                f.ActivityTypeId == session.ActivityTypeId &&
+                (f.UserId == null || f.UserId == userId))
             .OrderBy(f => f.SortOrder)
             .ToListAsync();
+
+        var fieldIds = fields
+            .Where(f => f.UserId == null)
+            .Select(f => f.Id)
+            .ToList();
+
+        var overrides = await Db.ActivityFieldOverrides
+            .Where(o => o.UserId == userId && fieldIds.Contains(o.ActivityFieldId))
+            .ToDictionaryAsync(o => o.ActivityFieldId);
+
+        fields = fields
+            .Where(f =>
+            {
+                if (f.UserId != null)
+                    return true;
+
+                if (!overrides.TryGetValue(f.Id, out var fieldOverride))
+                    return true;
+
+                if (!fieldOverride.IsEnabled)
+                    return false;
+
+                f.Label = fieldOverride.Label ?? f.Label;
+                f.FieldType = fieldOverride.FieldType ?? f.FieldType;
+                f.IsRequired = fieldOverride.IsRequired ?? f.IsRequired;
+
+                return true;
+            })
+            .ToList();
 
         regularFields = fields
             .Where(f => string.IsNullOrEmpty(f.GroupName))

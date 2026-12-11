@@ -195,16 +195,55 @@ else
         groupedFieldDefinitions.Clear();
         groupedFields.Clear();
 
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var userId = authState.User.FindFirst(
+            System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
+        if (string.IsNullOrEmpty(userId))
+            return;
+
         var fields = await Db.ActivityFields
-            .Where(f => f.ActivityTypeId == session.ActivityTypeId)
+            .AsNoTracking()
+            .Where(f =>
+                f.ActivityTypeId == session.ActivityTypeId &&
+                (f.UserId == null || f.UserId == userId))
             .OrderBy(f => f.SortOrder)
             .ToListAsync();
 
-        var fieldIds = fields.Select(f => f.Id).ToList();
+        var fieldIds = fields
+            .Where(f => f.UserId == null)
+            .Select(f => f.Id)
+            .ToList();
+
+        var overrides = await Db.ActivityFieldOverrides
+            .Where(o => o.UserId == userId && fieldIds.Contains(o.ActivityFieldId))
+            .ToDictionaryAsync(o => o.ActivityFieldId);
+
+        fields = fields
+            .Where(f =>
+            {
+                if (f.UserId != null)
+                    return true;
+
+                if (!overrides.TryGetValue(f.Id, out var fieldOverride))
+                    return true;
+
+                if (!fieldOverride.IsEnabled)
+                    return false;
+
+                f.Label = fieldOverride.Label ?? f.Label;
+                f.FieldType = fieldOverride.FieldType ?? f.FieldType;
+                f.IsRequired = fieldOverride.IsRequired ?? f.IsRequired;
+
+                return true;
+            })
+            .ToList();
+
+        var visibleFieldIds = fields.Select(f => f.Id).ToList();
 
         var existingDetails = await Db.ActivityDetails
             .Where(d => d.WorkoutSessionId == Id &&
-                        fieldIds.Contains(d.ActivityFieldId))
+                        visibleFieldIds.Contains(d.ActivityFieldId))
             .ToListAsync();
 
         regularFields = fields
@@ -310,11 +349,37 @@ else
         if (session == null || string.IsNullOrEmpty(userId))
             return;
 
+        // Hämta alla fält för den aktuella aktivitetstypen,
+        // inklusive fält som användaren har dolt.
+        var currentActivityFieldIds = await Db.ActivityFields
+            .Where(f =>
+                f.ActivityTypeId == session.ActivityTypeId &&
+                (f.UserId == null || f.UserId == userId))
+            .Select(f => f.Id)
+            .ToListAsync();
+
+        // Samla alla fält som visas och redigeras.
+        var visibleFieldIds = regularFields
+            .Select(f => f.Id)
+            .Concat(groupedFieldDefinitions.Values
+                .SelectMany(fields => fields.Select(f => f.Id)))
+            .ToHashSet();
+
+        var currentFieldIds = currentActivityFieldIds.ToHashSet();
+
         var oldDetails = await Db.ActivityDetails
             .Where(d => d.WorkoutSessionId == Id)
             .ToListAsync();
 
-        Db.ActivityDetails.RemoveRange(oldDetails);
+        // Ta bort redigerade fält och detaljer från tidigare aktivitetstyper.
+        // Behåll detaljer för dolda fält i den aktuella aktivitetstypen.
+        var detailsToRemove = oldDetails
+            .Where(d =>
+                !currentFieldIds.Contains(d.ActivityFieldId) ||
+                visibleFieldIds.Contains(d.ActivityFieldId))
+            .ToList();
+
+        Db.ActivityDetails.RemoveRange(detailsToRemove);
 
         var newDetails = new List<ActivityDetail>();
 
