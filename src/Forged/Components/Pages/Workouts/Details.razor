@@ -142,7 +142,11 @@ else
         {
             details = await Db.ActivityDetails
                 .Include(d => d.ActivityField)
-                .Where(d => d.WorkoutSessionId == Id)
+                .Where(d =>
+                    d.WorkoutSessionId == session.Id &&
+                    d.ActivityField != null &&  
+                    (d.ActivityField.UserId == null ||
+                     d.ActivityField.UserId == userId))
                 .OrderBy(d => d.ActivityField!.SortOrder)
                 .ThenBy(d => d.GroupIndex)
                 .ToListAsync();

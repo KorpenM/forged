@@ -4,6 +4,7 @@
 @using Forged.Models.Activity
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.EntityFrameworkCore
+@using System.Security.Claims
 @inject ForgedDbContext Db
 @inject AuthenticationStateProvider AuthStateProvider
 
@@ -12,6 +13,7 @@
 <h3>Customize Activity Fields</h3>
 
 <p>Choose an activity to customize its fields.</p>
+
 <div class="mb-3">
     <label class="form-label">Category</label>
     <select class="form-select"
@@ -41,13 +43,21 @@
     </div>
 }
 
+@if (!string.IsNullOrEmpty(validationMessage))
+{
+    <div class="alert alert-danger" role="alert">
+        @validationMessage
+    </div>
+}
+
 @if (activityFields.Any())
 {
     <h4 class="mt-4">Customize fields</h4>
 
     @foreach (var field in activityFields)
     {
-        var hasOverride = fieldOverrides.TryGetValue(field.Id, out var fieldOverride);
+        var hasOverride = fieldOverrides.TryGetValue(
+            field.Id, out var fieldOverride);
 
         <div class="card mb-3 p-3">
             <div class="mb-3">
@@ -72,6 +82,7 @@
                        @onchange="e => SetEnabled(field.Id, e.Value)" />
                 <label class="form-check-label">Enabled</label>
             </div>
+
             <button class="btn btn-outline-secondary btn-sm mt-3"
                     @onclick="() => ResetField(field.Id)">
                 Reset to default
@@ -84,46 +95,96 @@
     private List<ActivityCategory> categories = new();
     private List<ActivityType> activityTypes = new();
     private List<ActivityField> activityFields = new();
+
     private Dictionary<int, ActivityFieldOverride> fieldOverrides = new();
 
     private int selectedCategoryId;
     private int selectedActivityTypeId;
 
+    private string? validationMessage;
 
     protected override async Task OnInitializedAsync()
     {
+        var userId = await GetCurrentUserIdAsync();
+
+        if (string.IsNullOrEmpty(userId))
+            return;
+
         categories = await Db.ActivityCategories
             .AsNoTracking()
             .OrderBy(c => c.Name)
             .ToListAsync();
     }
 
+    private async Task<string?> GetCurrentUserIdAsync()
+    {
+        var authState = await AuthStateProvider
+            .GetAuthenticationStateAsync();
+
+        return authState.User
+            .FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    }
+
+    private async Task<bool> IsSelectedActivityAllowedAsync(string userId)
+    {
+        if (selectedActivityTypeId <= 0 || selectedCategoryId <= 0)
+            return false;
+
+        return await Db.ActivityTypes
+            .AsNoTracking()
+            .AnyAsync(a =>
+                a.Id == selectedActivityTypeId &&
+                a.ActivityCategoryId == selectedCategoryId &&
+                (a.IsDefault || a.UserId == userId));
+    }
+
     private async Task CategoryChanged()
     {
+        validationMessage = null;
+
         selectedActivityTypeId = 0;
+        activityTypes.Clear();
+        activityFields.Clear();
+        fieldOverrides.Clear();
+
+        var userId = await GetCurrentUserIdAsync();
+
+        if (string.IsNullOrEmpty(userId) || selectedCategoryId <= 0)
+            return;
 
         activityTypes = await Db.ActivityTypes
             .AsNoTracking()
-            .Where(a => a.ActivityCategoryId == selectedCategoryId)
+            .Where(a =>
+                a.ActivityCategoryId == selectedCategoryId &&
+                (a.IsDefault || a.UserId == userId))
             .OrderBy(a => a.Name)
             .ToListAsync();
     }
 
     private async Task ActivityChanged()
     {
+        validationMessage = null;
+
         activityFields.Clear();
         fieldOverrides.Clear();
 
-        if (selectedActivityTypeId <= 0)
+        var userId = await GetCurrentUserIdAsync();
+
+        if (string.IsNullOrEmpty(userId) ||
+            selectedActivityTypeId <= 0)
             return;
 
-        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
-        var userId = authState.User.FindFirst(
-            System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        var activityIsAllowed =
+            await IsSelectedActivityAllowedAsync(userId);
 
-        if (string.IsNullOrEmpty(userId))
+        if (!activityIsAllowed)
+        {
+            selectedActivityTypeId = 0;
+            validationMessage = "The selected activity is not available.";
             return;
+        }
 
+        // Endast globala standardfält kan anpassas med overrides.
         activityFields = await Db.ActivityFields
             .AsNoTracking()
             .Where(f =>
@@ -132,26 +193,56 @@
             .OrderBy(f => f.SortOrder)
             .ToListAsync();
 
+        var fieldIds = activityFields
+            .Select(f => f.Id)
+            .ToList();
+
+        if (!fieldIds.Any())
+            return;
+
         fieldOverrides = await Db.ActivityFieldOverrides
             .Where(o =>
                 o.UserId == userId &&
-                activityFields.Select(f => f.Id).Contains(o.ActivityFieldId))
+                fieldIds.Contains(o.ActivityFieldId))
             .ToDictionaryAsync(o => o.ActivityFieldId);
     }
 
     private async Task<ActivityFieldOverride?> GetOrCreateOverride(int fieldId)
     {
-        if (fieldOverrides.TryGetValue(fieldId, out var existing))
-            return existing;
-
-        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
-        var userId = authState.User.FindFirst(
-            System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        var userId = await GetCurrentUserIdAsync();
 
         if (string.IsNullOrEmpty(userId))
             return null;
 
-        var fieldOverride = new ActivityFieldOverride
+        // Kontrollera att aktiviteten fortfarande är tillgänglig.
+        if (!await IsSelectedActivityAllowedAsync(userId))
+            return null;
+
+        // Kontrollera att fältet är ett globalt fält
+        // för den valda aktiviteten.
+        var fieldIsAllowed = await Db.ActivityFields
+            .AsNoTracking()
+            .AnyAsync(f =>
+                f.Id == fieldId &&
+                f.ActivityTypeId == selectedActivityTypeId &&
+                f.UserId == null);
+
+        if (!fieldIsAllowed)
+            return null;
+
+        // Hämta endast en override som tillhör aktuell användare.
+        var fieldOverride = await Db.ActivityFieldOverrides
+            .FirstOrDefaultAsync(o =>
+                o.ActivityFieldId == fieldId &&
+                o.UserId == userId);
+
+        if (fieldOverride != null)
+        {
+            fieldOverrides[fieldId] = fieldOverride;
+            return fieldOverride;
+        }
+
+        fieldOverride = new ActivityFieldOverride
         {
             ActivityFieldId = fieldId,
             UserId = userId
@@ -207,7 +298,31 @@
 
     private async Task ResetField(int fieldId)
     {
-        if (!fieldOverrides.TryGetValue(fieldId, out var fieldOverride))
+        var userId = await GetCurrentUserIdAsync();
+
+        if (string.IsNullOrEmpty(userId))
+            return;
+
+        if (!await IsSelectedActivityAllowedAsync(userId))
+            return;
+
+        // Kontrollera både ägarskap och koppling till vald aktivitet.
+        var fieldIsAllowed = await Db.ActivityFields
+            .AsNoTracking()
+            .AnyAsync(f =>
+                f.Id == fieldId &&
+                f.ActivityTypeId == selectedActivityTypeId &&
+                f.UserId == null);
+
+        if (!fieldIsAllowed)
+            return;
+
+        var fieldOverride = await Db.ActivityFieldOverrides
+            .FirstOrDefaultAsync(o =>
+                o.ActivityFieldId == fieldId &&
+                o.UserId == userId);
+
+        if (fieldOverride == null)
             return;
 
         Db.ActivityFieldOverrides.Remove(fieldOverride);

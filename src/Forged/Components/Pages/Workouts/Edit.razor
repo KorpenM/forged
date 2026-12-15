@@ -843,27 +843,57 @@ else
     }
 
 
+    
     private async Task Delete()
     {
-        if (session == null || string.IsNullOrEmpty(userId))
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var currentUserId = authState.User
+            .FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
+        if (string.IsNullOrEmpty(currentUserId) ||
+            currentUserId != userId)
+        {
+            validationMessage = "You are not authorized to delete this workout.";
             return;
+        }
 
-        // Kontrollera ägarskapet innan borttagning.
-        var workout = await Db.WorkoutSessions
-            .FirstOrDefaultAsync(w => w.Id == Id && w.UserId == userId);
+        await using var transaction = await Db.Database.BeginTransactionAsync();
 
-        if (workout == null)
-            return;
+        try
+        {
+            // Hämta endast träningspass som tillhör den inloggade användaren.
+            var workout = await Db.WorkoutSessions
+                .FirstOrDefaultAsync(w =>
+                    w.Id == Id &&
+                    w.UserId == currentUserId);
 
-        var details = await Db.ActivityDetails
-            .Where(d => d.WorkoutSessionId == Id)
-            .ToListAsync();
+            if (workout == null)
+            {
+                validationMessage = "Workout not found or access denied.";
+                await transaction.RollbackAsync();
+                return;
+            }
 
-        Db.ActivityDetails.RemoveRange(details);
-        Db.WorkoutSessions.Remove(workout);
+            // Radera tillhörande aktivitetsdetaljer.
+            var details = await Db.ActivityDetails
+                .Where(d => d.WorkoutSessionId == workout.Id)
+                .ToListAsync();
 
-        await Db.SaveChangesAsync();
+            Db.ActivityDetails.RemoveRange(details);
 
-        Nav.NavigateTo("/workouts");
+            // Radera själva träningspasset.
+            Db.WorkoutSessions.Remove(workout);
+
+            await Db.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            Nav.NavigateTo("/workouts");
+        }
+        catch
+        {
+            await transaction.RollbackAsync();
+            validationMessage = "An error occurred while deleting the workout.";
+        }
     }
+
 }
