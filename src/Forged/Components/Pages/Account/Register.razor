@@ -1,0 +1,128 @@
+﻿@page "/register"
+@attribute [AllowAnonymous]
+@inject NavigationManager Navigation
+
+<PageTitle>Register | FORGED</PageTitle>
+
+<div class="container mt-5" style="max-width: 450px;">
+    <h2>Create your account</h2>
+    <p class="text-muted">
+        Start tracking your training with FORGED.
+    </p>
+
+    @if (HasQuery("error"))
+    {
+        <div class="alert alert-danger">
+            @ErrorMessage
+        </div>
+    }
+
+    <form method="post" action="/account/register">
+        <AntiforgeryToken />
+
+        <div class="mb-3">
+            <label class="form-label" for="name">Name</label>
+            <input class="form-control"
+                   id="name"
+                   name="name"
+                   maxlength="100"
+                   autocomplete="name"
+                   required />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="email">Email</label>
+            <input class="form-control"
+                   id="email"
+                   name="email"
+                   type="email"
+                   maxlength="256"
+                   autocomplete="email"
+                   required />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="password">Password</label>
+            <input class="form-control"
+                   id="password"
+                   name="password"
+                   type="password"
+                   minlength="10"
+                   autocomplete="new-password"
+                   required />
+
+            <small class="text-muted">
+                At least 10 characters, including uppercase, lowercase
+                and a number.
+            </small>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="confirmPassword">
+                Confirm password
+            </label>
+            <input class="form-control"
+                   id="confirmPassword"
+                   name="confirmPassword"
+                   type="password"
+                   minlength="10"
+                   autocomplete="new-password"
+                   required />
+        </div>
+
+        <button type="submit" class="btn btn-success w-100">
+            Create account
+        </button>
+    </form>
+
+    <p class="mt-3">
+        Already have an account?
+        <a href="/login">Log in</a>
+    </p>
+</div>
+
+@code {
+    private bool HasQuery(string key)
+    {
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers
+            .ParseQuery(new Uri(Navigation.Uri).Query);
+
+        return query.ContainsKey(key);
+    }
+
+    private string ErrorMessage
+    {
+        get
+        {
+            var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers
+                .ParseQuery(new Uri(Navigation.Uri).Query);
+
+            if (!query.TryGetValue("error", out var error))
+                return "Something went wrong. Please try again.";
+
+            return error.ToString() switch
+            {
+                "required" =>
+                    "Please fill in all fields.",
+
+                "name" =>
+                    "Your name is too long.",
+
+                "email" =>
+                    "The email address is too long.",
+
+                "passwordmatch" =>
+                    "The passwords do not match.",
+
+                "emailtaken" =>
+                    "An account with that email address already exists.",
+
+                "validation" =>
+                    "The account could not be created. Check that your password meets the requirements.",
+
+                _ =>
+                    "Something went wrong. Please try again."
+            };
+        }
+    }
+}
