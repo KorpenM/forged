@@ -1,11 +1,12 @@
 ﻿@page "/workouts/edit/{Id:int}"
 @rendermode InteractiveServer
-@using Microsoft.EntityFrameworkCore
-@using Microsoft.AspNetCore.Components.Authorization
+@using System.Globalization
 @using System.Security.Claims
 @using Forged.Data
 @using Forged.Models.Activity
 @using Forged.Models.Workout
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.EntityFrameworkCore
 @inject ForgedDbContext Db
 @inject NavigationManager Nav
 @inject AuthenticationStateProvider AuthStateProvider
@@ -221,7 +222,8 @@ else
 
         // Hämta standardaktiviteter och användarens egna aktiviteter.
         activityTypes = await Db.ActivityTypes
-            .Where(a => a.UserId == null || a.UserId == userId)
+            .AsNoTracking()
+            .Where(a => a.IsDefault || a.UserId == userId)
             .OrderBy(a => a.Name)
             .ToListAsync();
 
@@ -237,6 +239,7 @@ else
         loading = false;
     }
 
+    
     private async Task LoadFields()
     {
         if (session == null || string.IsNullOrEmpty(userId))
@@ -250,6 +253,28 @@ else
         groupedFieldDefinitions.Clear();
         groupedFields.Clear();
 
+        // Kontrollera att aktiviteten är standard eller tillhör användaren.
+        var activityIsAllowed = await Db.ActivityTypes
+            .AsNoTracking()
+            .AnyAsync(a =>
+                a.Id == session.ActivityTypeId &&
+                (a.IsDefault || a.UserId == userId));
+
+        if (!activityIsAllowed)
+        {
+            validationMessage = "The selected activity is not available.";
+
+            regularFields.Clear();
+            regularValues.Clear();
+            regularBooleanValues.Clear();
+            groupedFieldDefinitions.Clear();
+            groupedFields.Clear();
+
+            return;
+        }
+
+        // Hämta endast fält som tillhör vald aktivitet
+        // och som är globala eller tillhör användaren.
         var fields = await Db.ActivityFields
             .AsNoTracking()
             .Where(f =>
@@ -293,7 +318,9 @@ else
             })
             .ToList();
 
-        var visibleFieldIds = fields.Select(f => f.Id).ToList();
+        var visibleFieldIds = fields
+            .Select(f => f.Id)
+            .ToList();
 
         // Hämta befintliga värden för de synliga fälten.
         var existingDetails = await Db.ActivityDetails
@@ -361,6 +388,7 @@ else
             }
         }
     }
+
 
     private void AddGroup(string groupName)
     {
@@ -473,75 +501,259 @@ else
         return true;
     }
 
+    private bool ValidateFieldValue(ActivityField field, string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return !field.IsRequired && field.FieldType != "Boolean";
+
+        // Begränsa storleken på textvärden.
+        if (value.Length > 2000)
+        {
+            validationMessage = $"{field.Label} is too long.";
+            return false;
+        }
+
+        if (field.FieldType == "Number" ||
+            field.FieldType == "Duration")
+        {
+            if (!decimal.TryParse(
+                    value,
+                    NumberStyles.Float,
+                    CultureInfo.InvariantCulture,
+                    out var number) ||
+                number < 0)
+            {
+                validationMessage = $"{field.Label} must contain a valid non-negative number.";
+                return false;
+            }
+        }
+
+        if (field.FieldType == "Date")
+        {
+            if (!DateOnly.TryParseExact(
+                    value,
+                    "yyyy-MM-dd",
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.None,
+                    out _))
+            {
+                validationMessage = $"{field.Label} must contain a valid date.";
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private bool ValidateAllFieldValues()
+    {
+        foreach (var field in regularFields)
+        {
+            var value = field.FieldType == "Boolean"
+                ? regularBooleanValues.GetValueOrDefault(field.Id).ToString()
+                : regularValues.GetValueOrDefault(field.Id, "");
+
+            if (!ValidateFieldValue(field, value))
+                return false;
+        }
+
+        foreach (var groupEntry in groupedFields)
+        {
+            if (!groupedFieldDefinitions.TryGetValue(
+                    groupEntry.Key,
+                    out var definitions))
+            {
+                validationMessage = "Invalid activity field group.";
+                return false;
+            }
+
+            foreach (var group in groupEntry.Value)
+            {
+                foreach (var field in definitions)
+                {
+                    var value = field.FieldType == "Boolean"
+                        ? group.BooleanValues.GetValueOrDefault(field.Id).ToString()
+                        : group.Values.GetValueOrDefault(field.Id, "");
+
+                    if (!ValidateFieldValue(field, value))
+                        return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    
     private async Task Save()
     {
-        if (session == null || string.IsNullOrEmpty(userId))
+        if (session == null || string.IsNullOrWhiteSpace(userId))
             return;
 
-        if (!ValidateRequiredFields())
-            return;
+        validationMessage = "";
 
-        // Kontrollera att aktivitetstypen är tillgänglig för användaren.
-        var validActivityType = await Db.ActivityTypes.AnyAsync(a =>
-            a.Id == session.ActivityTypeId &&
-            (a.UserId == null || a.UserId == userId));
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
 
-        if (!validActivityType)
+        var currentUserId = authState.User.FindFirst(
+            ClaimTypes.NameIdentifier)?.Value;
+
+        if (authState.User.Identity?.IsAuthenticated != true ||
+            string.IsNullOrWhiteSpace(currentUserId) ||
+            currentUserId != userId)
         {
-            validationMessage = "The selected activity type is not available.";
+            validationMessage = "Your login session is no longer valid.";
             return;
         }
 
-        // Kontrollera ägarskapet igen innan sparning.
-        var ownsWorkout = await Db.WorkoutSessions.AnyAsync(w =>
-            w.Id == Id && w.UserId == userId);
+        // Hämta träningspasset på nytt med ägarskapskontroll.
+        var workout = await Db.WorkoutSessions
+            .FirstOrDefaultAsync(w =>
+                w.Id == Id &&
+                w.UserId == currentUserId);
 
-        if (!ownsWorkout)
+        if (workout == null)
         {
-            validationMessage = "You are not allowed to edit this workout.";
+            validationMessage = "Workout not found or access denied.";
             return;
         }
 
-        // Hämta alla fält för den aktuella aktivitetstypen,
-        // inklusive fält som användaren har dolt.
-        var currentActivityFieldIds = await Db.ActivityFields
+        // Kontrollera att aktivitetstypen är tillåten.
+        var activity = await Db.ActivityTypes
+            .AsNoTracking()
+            .FirstOrDefaultAsync(a =>
+                a.Id == session.ActivityTypeId &&
+                (a.IsDefault || a.UserId == currentUserId));
+
+        if (activity == null)
+        {
+            validationMessage = "The selected activity is not available.";
+            return;
+        }
+
+        // Hämta alla fält för aktivitetstypen.
+        var allActivityFields = await Db.ActivityFields
+            .AsNoTracking()
             .Where(f =>
                 f.ActivityTypeId == session.ActivityTypeId &&
-                (f.UserId == null || f.UserId == userId))
-            .Select(f => f.Id)
+                (f.UserId == null || f.UserId == currentUserId))
+            .OrderBy(f => f.SortOrder)
             .ToListAsync();
 
-        // Samla alla fält som visas och redigeras.
-        var visibleFieldIds = regularFields
+        var currentFieldIds = allActivityFields
+            .Select(f => f.Id)
+            .ToHashSet();
+
+        // Hämta användarens anpassningar för standardfält.
+        var standardFieldIds = allActivityFields
+            .Where(f => f.UserId == null)
+            .Select(f => f.Id)
+            .ToList();
+
+        var overrides = await Db.ActivityFieldOverrides
+            .AsNoTracking()
+            .Where(o =>
+                o.UserId == currentUserId &&
+                standardFieldIds.Contains(o.ActivityFieldId))
+            .ToDictionaryAsync(o => o.ActivityFieldId);
+
+        // Beräkna vilka fält användaren faktiskt får använda.
+        var allowedFields = new List<ActivityField>();
+
+        foreach (var field in allActivityFields)
+        {
+            if (field.UserId != null)
+            {
+                allowedFields.Add(field);
+                continue;
+            }
+
+            if (!overrides.TryGetValue(field.Id, out var fieldOverride))
+            {
+                allowedFields.Add(field);
+                continue;
+            }
+
+            if (!fieldOverride.IsEnabled)
+                continue;
+
+            field.Label = fieldOverride.Label ?? field.Label;
+            field.FieldType = fieldOverride.FieldType ?? field.FieldType;
+            field.IsRequired = fieldOverride.IsRequired ?? field.IsRequired;
+
+            allowedFields.Add(field);
+        }
+
+        var allowedFieldIds = allowedFields
+            .Select(f => f.Id)
+            .ToHashSet();
+
+        // Kontrollera att formulärets fältdefinitioner fortfarande
+        // motsvarar de fält som användaren får använda.
+        var displayedFieldIds = regularFields
             .Select(f => f.Id)
             .Concat(groupedFieldDefinitions.Values
                 .SelectMany(fields => fields.Select(f => f.Id)))
             .ToHashSet();
 
-        var currentFieldIds = currentActivityFieldIds.ToHashSet();
+        if (!displayedFieldIds.SetEquals(allowedFieldIds))
+        {
+            validationMessage =
+                "Activity fields have changed. Reload the page and try again.";
+            return;
+        }
 
-        var oldDetails = await Db.ActivityDetails
-            .Where(d => d.WorkoutSessionId == Id)
-            .ToListAsync();
+        if (!ValidateRequiredFields())
+            return;
 
-        // Ta bort redigerade fält och detaljer från tidigare aktivitetstyper.
-        // Behåll detaljer för dolda fält i den aktuella aktivitetstypen.
-        var detailsToRemove = oldDetails
-            .Where(d =>
-                !currentFieldIds.Contains(d.ActivityFieldId) ||
-                visibleFieldIds.Contains(d.ActivityFieldId))
-            .ToList();
-
-        Db.ActivityDetails.RemoveRange(detailsToRemove);
-
-        var newDetails = new List<ActivityDetail>();
-
-        // Spara vanliga fält.
+        // Kontrollera att varje fältvärde har rätt format.
         foreach (var field in regularFields)
         {
             var value = field.FieldType == "Boolean"
-                ? regularBooleanValues[field.Id].ToString()
-                : regularValues[field.Id];
+                ? regularBooleanValues.GetValueOrDefault(field.Id).ToString()
+                : regularValues.GetValueOrDefault(field.Id, "");
+
+            if (!ValidateFieldValue(field, value))
+                return;
+        }
+
+        foreach (var groupEntry in groupedFields)
+        {
+            if (!groupedFieldDefinitions.TryGetValue(
+                    groupEntry.Key,
+                    out var definitions))
+            {
+                validationMessage = "Invalid activity field group.";
+                return;
+            }
+
+            foreach (var group in groupEntry.Value)
+            {
+                foreach (var field in definitions)
+                {
+                    var value = field.FieldType == "Boolean"
+                        ? group.BooleanValues.GetValueOrDefault(field.Id).ToString()
+                        : group.Values.GetValueOrDefault(field.Id, "");
+
+                    if (!ValidateFieldValue(field, value))
+                        return;
+                }
+            }
+        }
+
+        var newDetails = new List<ActivityDetail>();
+
+        // Bygg vanliga fält.
+        foreach (var field in regularFields)
+        {
+            if (!allowedFieldIds.Contains(field.Id))
+            {
+                validationMessage = "Invalid activity field.";
+                return;
+            }
+
+            var value = field.FieldType == "Boolean"
+                ? regularBooleanValues.GetValueOrDefault(field.Id).ToString()
+                : regularValues.GetValueOrDefault(field.Id, "");
 
             if (field.FieldType == "Boolean" ||
                 !string.IsNullOrWhiteSpace(value))
@@ -556,16 +768,24 @@ else
             }
         }
 
-        // Spara grupperade fält.
+        // Bygg grupperade fält.
         foreach (var groupEntry in groupedFields)
         {
+            var definitions = groupedFieldDefinitions[groupEntry.Key];
+
             foreach (var group in groupEntry.Value)
             {
-                foreach (var field in groupedFieldDefinitions[groupEntry.Key])
+                foreach (var field in definitions)
                 {
+                    if (!allowedFieldIds.Contains(field.Id))
+                    {
+                        validationMessage = "Invalid activity field.";
+                        return;
+                    }
+
                     var value = field.FieldType == "Boolean"
-                        ? group.BooleanValues[field.Id].ToString()
-                        : group.Values[field.Id];
+                        ? group.BooleanValues.GetValueOrDefault(field.Id).ToString()
+                        : group.Values.GetValueOrDefault(field.Id, "");
 
                     if (field.FieldType == "Boolean" ||
                         !string.IsNullOrWhiteSpace(value))
@@ -582,12 +802,46 @@ else
             }
         }
 
-        Db.ActivityDetails.AddRange(newDetails);
+        // Kontrollera befintliga detaljer.
+        var oldDetails = await Db.ActivityDetails
+            .Where(d => d.WorkoutSessionId == Id)
+            .ToListAsync();
 
-        await Db.SaveChangesAsync();
+        // Ta bort detaljer från tidigare aktivitetstyper och
+        // ersätt detaljer för fält som nu redigeras.
+        // Behåll dolda fält för den aktuella aktivitetstypen.
+        var detailsToRemove = oldDetails
+            .Where(d =>
+                !currentFieldIds.Contains(d.ActivityFieldId) ||
+                allowedFieldIds.Contains(d.ActivityFieldId))
+            .ToList();
 
-        Nav.NavigateTo($"/workouts/details/{Id}");
+        await using var transaction =
+            await Db.Database.BeginTransactionAsync();
+
+        try
+        {
+            workout.Date = session.Date;
+            workout.ActivityTypeId = session.ActivityTypeId;
+            workout.Notes = session.Notes;
+
+            Db.ActivityDetails.RemoveRange(detailsToRemove);
+            Db.ActivityDetails.AddRange(newDetails);
+
+            await Db.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            Nav.NavigateTo($"/workouts/details/{Id}");
+        }
+        catch
+        {
+            await transaction.RollbackAsync();
+
+            validationMessage =
+                "An error occurred while updating the workout. Please try again.";
+        }
     }
+
 
     private async Task Delete()
     {

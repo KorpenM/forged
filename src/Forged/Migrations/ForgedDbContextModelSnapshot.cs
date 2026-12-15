@@ -508,7 +508,7 @@ namespace Forged.Migrations
                             Id = 7,
                             ActivityCategoryId = 5,
                             IsDefault = true,
-                            Name = "Boxing"
+                            Name = "Martial Arts"
                         },
                         new
                         {

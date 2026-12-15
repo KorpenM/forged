@@ -1,17 +1,56 @@
-﻿<div class="sidebar">
+﻿
+<div class="sidebar">
     <div class="sidebar-brand">
         <h1>FORGED</h1>
         <span>Workout Hub</span>
     </div>
-    <nav class="nav-links">
-        <NavLink class="nav-link" href="/" Match="NavLinkMatch.All">
-            🏠 Dashboard
-        </NavLink>
-        <NavLink class="nav-link" href="/workouts">
-            📋 Workouts
-        </NavLink>
-        <NavLink class="nav-link" href="/workouts/create">
-            ➕ Log Workout
-        </NavLink>
-    </nav>
+
+    <AuthorizeView>
+        <Authorized>
+            <nav class="nav-links">
+                <NavLink class="nav-link"
+                         href="/"
+                         Match="NavLinkMatch.All">
+                    🏠 Dashboard
+                </NavLink>
+
+                <NavLink class="nav-link" href="/workouts">
+                    📋 Workouts
+                </NavLink>
+
+                <NavLink class="nav-link" href="/workouts/create">
+                    ➕ Log Workout
+                </NavLink>
+
+                <NavLink class="nav-link" href="/settings/activity-fields">
+                    ⚙️ Activity Fields
+                </NavLink>
+
+                <form method="post"
+                      action="/account/logout"
+                      style="margin-top:24px;">
+
+                    <AntiforgeryToken />
+
+                    <button type="submit"
+                            class="nav-link"
+                            style="width:100%;text-align:left;background:transparent;border:0;cursor:pointer;">
+                        🚪 Log out
+                    </button>
+                </form>
+            </nav>
+        </Authorized>
+
+        <NotAuthorized>
+            <nav class="nav-links">
+                <NavLink class="nav-link" href="/login">
+                    🔐 Log in
+                </NavLink>
+
+                <NavLink class="nav-link" href="/register">
+                    ✨ Create account
+                </NavLink>
+            </nav>
+        </NotAuthorized>
+    </AuthorizeView>
 </div>

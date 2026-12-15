@@ -45,7 +45,7 @@ public class ForgedDbContext : IdentityDbContext<ApplicationUser>
             new ActivityType { Id = 4, Name = "Running", ActivityCategoryId = 2, IsDefault = true },
             new ActivityType { Id = 5, Name = "Calisthenics", ActivityCategoryId = 3, IsDefault = true },
             new ActivityType { Id = 6, Name = "Strength Training", ActivityCategoryId = 4, IsDefault = true },
-            new ActivityType { Id = 7, Name = "Boxing", ActivityCategoryId = 5, IsDefault = true },
+            new ActivityType { Id = 7, Name = "Martial Arts", ActivityCategoryId = 5, IsDefault = true },
             new ActivityType { Id = 8, Name = "Swimming", ActivityCategoryId = 6, IsDefault = true },
             new ActivityType { Id = 9, Name = "Cycling", ActivityCategoryId = 7, IsDefault = true }
         );
@@ -89,7 +89,7 @@ public class ForgedDbContext : IdentityDbContext<ApplicationUser>
             new ActivityField { Id = 19, ActivityTypeId = 5, Name = "sets", Label = "Sets", FieldType = "Number", GroupName = "Exercise", SortOrder = 2 },
             new ActivityField { Id = 20, ActivityTypeId = 5, Name = "reps", Label = "Reps", FieldType = "Number", GroupName = "Exercise", SortOrder = 3 },
 
-            // Boxing
+            // Martial Arts
             new ActivityField { Id = 21, ActivityTypeId = 7, Name = "rounds", Label = "Rounds", FieldType = "Number", SortOrder = 1 },
             new ActivityField { Id = 22, ActivityTypeId = 7, Name = "duration", Label = "Duration (minutes)", FieldType = "Number", SortOrder = 2 }
         );
