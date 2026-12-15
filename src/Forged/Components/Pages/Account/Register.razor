@@ -1,13 +1,21 @@
 ﻿@page "/register"
-@using Forged.Models.User
-@using Microsoft.AspNetCore.Identity
-@using Microsoft.EntityFrameworkCore.Metadata.Internal
+@attribute [AllowAnonymous]
+@inject NavigationManager Navigation
 
 <PageTitle>Register | FORGED</PageTitle>
 
 <div class="container mt-5" style="max-width: 450px;">
     <h2>Create your account</h2>
-    <p class="text-muted">Start tracking your training with FORGED.</p>
+    <p class="text-muted">
+        Start tracking your training with FORGED.
+    </p>
+
+    @if (HasQuery("error"))
+    {
+        <div class="alert alert-danger">
+            @ErrorMessage
+        </div>
+    }
 
     <form method="post" action="/account/register">
         <AntiforgeryToken />
@@ -17,6 +25,8 @@
             <input class="form-control"
                    id="name"
                    name="name"
+                   maxlength="100"
+                   autocomplete="name"
                    required />
         </div>
 
@@ -26,6 +36,8 @@
                    id="email"
                    name="email"
                    type="email"
+                   maxlength="256"
+                   autocomplete="email"
                    required />
         </div>
 
@@ -35,8 +47,14 @@
                    id="password"
                    name="password"
                    type="password"
-                   minlength="8"
+                   minlength="10"
+                   autocomplete="new-password"
                    required />
+
+            <small class="text-muted">
+                At least 10 characters, including uppercase, lowercase
+                and a number.
+            </small>
         </div>
 
         <div class="mb-3">
@@ -47,7 +65,8 @@
                    id="confirmPassword"
                    name="confirmPassword"
                    type="password"
-                   minlength="8"
+                   minlength="10"
+                   autocomplete="new-password"
                    required />
         </div>
 
@@ -62,51 +81,48 @@
     </p>
 </div>
 
-
 @code {
-    // private RegisterModel model = new();
-    // private string errorMessage = "";
+    private bool HasQuery(string key)
+    {
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers
+            .ParseQuery(new Uri(Navigation.Uri).Query);
 
-    // private async Task RegisterUser()
-    // {
-    //     errorMessage = "";
+        return query.ContainsKey(key);
+    }
 
-    //     var user = new ApplicationUser
-    //     {
-    //         UserName = model.Email,
-    //         Email = model.Email,
-    //         Name = model.Name,
-    //         CreatedAt = DateTime.UtcNow
-    //     };
+    private string ErrorMessage
+    {
+        get
+        {
+            var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers
+                .ParseQuery(new Uri(Navigation.Uri).Query);
 
-    //     var result = await UserManager.CreateAsync(user, model.Password);
+            if (!query.TryGetValue("error", out var error))
+                return "Something went wrong. Please try again.";
 
-    //     if (!result.Succeeded)
-    //     {
-    //         errorMessage = string.Join(" ", result.Errors.Select(e => e.Description));
-    //         return;
-    //     }
+            return error.ToString() switch
+            {
+                "required" =>
+                    "Please fill in all fields.",
 
-    //     await SignInManager.SignInAsync(user, isPersistent: false);
+                "name" =>
+                    "Your name is too long.",
 
-    //     Navigation.NavigateTo("/workouts", forceLoad: true);
-    // }
+                "email" =>
+                    "The email address is too long.",
 
-    // private class RegisterModel
-    // {
-    //     [System.ComponentModel.DataAnnotations.Required]
-    //     public string Name { get; set; } = "";
+                "passwordmatch" =>
+                    "The passwords do not match.",
 
-    //     [System.ComponentModel.DataAnnotations.Required]
-    //     [System.ComponentModel.DataAnnotations.EmailAddress]
-    //     public string Email { get; set; } = "";
+                "emailtaken" =>
+                    "An account with that email address already exists.",
 
-    //     [System.ComponentModel.DataAnnotations.Required]
-    //     [System.ComponentModel.DataAnnotations.MinLength(8)]
-    //     public string Password { get; set; } = "";
+                "validation" =>
+                    "The account could not be created. Check that your password meets the requirements.",
 
-    //     [System.ComponentModel.DataAnnotations.Required]
-    //     [System.ComponentModel.DataAnnotations.Compare(nameof(Password))]
-    //     public string ConfirmPassword { get; set; } = "";
-    // }
+                _ =>
+                    "Something went wrong. Please try again."
+            };
+        }
+    }
 }

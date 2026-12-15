@@ -1,4 +1,6 @@
 ﻿@page "/login"
+@attribute [AllowAnonymous]
+@inject NavigationManager Navigation
 
 <PageTitle>Login | FORGED</PageTitle>
 
@@ -6,19 +8,17 @@
     <h2>Welcome back</h2>
     <p class="text-muted">Log in to continue your training journey.</p>
 
-    @if (Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(
-        new Uri(Navigation.Uri).Query).ContainsKey("registered"))
+    @if (HasQuery("registered"))
     {
         <div class="alert alert-success">
             Account created successfully. You can now log in.
         </div>
     }
 
-    @if (Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(
-        new Uri(Navigation.Uri).Query).ContainsKey("error"))
+    @if (HasQuery("error"))
     {
         <div class="alert alert-danger">
-            Invalid email or password.
+            @ErrorMessage
         </div>
     }
 
@@ -32,6 +32,7 @@
                    name="email"
                    type="email"
                    autocomplete="username"
+                   maxlength="256"
                    required />
         </div>
 
@@ -57,6 +58,32 @@
 </div>
 
 @code {
-    [Inject]
-    private NavigationManager Navigation { get; set; } = default!;
+    private bool HasQuery(string key)
+    {
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers
+            .ParseQuery(new Uri(Navigation.Uri).Query);
+
+        return query.ContainsKey(key);
+    }
+
+    private string ErrorMessage
+    {
+        get
+        {
+            var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers
+                .ParseQuery(new Uri(Navigation.Uri).Query);
+
+            if (!query.TryGetValue("error", out var error))
+                return "Something went wrong. Please try again.";
+
+            return error.ToString() switch
+            {
+                "locked" =>
+                    "Your account is temporarily locked. Please try again later.",
+
+                _ =>
+                    "Invalid email or password."
+            };
+        }
+    }
 }

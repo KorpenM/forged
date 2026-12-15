@@ -1,5 +1,4 @@
-﻿
-using Forged.Models.User;
+﻿using Forged.Models.User;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 
@@ -10,7 +9,6 @@ public static class AccountEndpoints
     public static IEndpointRouteBuilder MapAccountEndpoints(
         this IEndpointRouteBuilder endpoints)
     {
-        // Registration
         endpoints.MapPost("/account/register", async (
             [FromForm] string name,
             [FromForm] string email,
@@ -18,23 +16,41 @@ public static class AccountEndpoints
             [FromForm] string confirmPassword,
             UserManager<ApplicationUser> userManager) =>
         {
+            name = name?.Trim() ?? string.Empty;
+            email = email?.Trim() ?? string.Empty;
+
             if (string.IsNullOrWhiteSpace(name) ||
                 string.IsNullOrWhiteSpace(email) ||
-                string.IsNullOrWhiteSpace(password))
+                string.IsNullOrWhiteSpace(password) ||
+                string.IsNullOrWhiteSpace(confirmPassword))
             {
-                return Results.BadRequest("All fields are required.");
+                return Results.Redirect("/register?error=required");
             }
 
-            if (password != confirmPassword)
+            if (name.Length > 100)
+                return Results.Redirect("/register?error=name");
+
+            if (email.Length > 256)
+                return Results.Redirect("/register?error=email");
+
+            if (!string.Equals(
+                    password,
+                    confirmPassword,
+                    StringComparison.Ordinal))
             {
-                return Results.BadRequest("Passwords do not match.");
+                return Results.Redirect("/register?error=passwordmatch");
             }
+
+            var existingUser = await userManager.FindByEmailAsync(email);
+
+            if (existingUser != null)
+                return Results.Redirect("/register?error=emailtaken");
 
             var user = new ApplicationUser
             {
-                UserName = email.Trim(),
-                Email = email.Trim(),
-                Name = name.Trim(),
+                UserName = email,
+                Email = email,
+                Name = name,
                 CreatedAt = DateTime.UtcNow
             };
 
@@ -42,40 +58,45 @@ public static class AccountEndpoints
 
             if (!result.Succeeded)
             {
-                var errors = string.Join(
-                    " ",
-                    result.Errors.Select(error => error.Description));
-
-                return Results.BadRequest(errors);
+                return Results.Redirect("/register?error=validation");
             }
 
             return Results.Redirect("/login?registered=true");
         });
 
-        // Login
         endpoints.MapPost("/account/login", async (
             [FromForm] string email,
             [FromForm] string password,
             SignInManager<ApplicationUser> signInManager) =>
         {
+            email = email?.Trim() ?? string.Empty;
+
             if (string.IsNullOrWhiteSpace(email) ||
                 string.IsNullOrWhiteSpace(password))
-            {
-                return Results.BadRequest("Email and password are required.");
-            }
-
-            var result = await signInManager.PasswordSignInAsync(
-                email.Trim(),
-                password,
-                isPersistent: false,
-                lockoutOnFailure: false);
-
-            if (!result.Succeeded)
             {
                 return Results.Redirect("/login?error=invalid");
             }
 
-            return Results.Redirect("/workouts");
+            var result = await signInManager.PasswordSignInAsync(
+                email,
+                password,
+                isPersistent: false,
+                lockoutOnFailure: true);
+
+            if (result.Succeeded)
+                return Results.Redirect("/");
+
+            if (result.IsLockedOut)
+                return Results.Redirect("/login?error=locked");
+
+            return Results.Redirect("/login?error=invalid");
+        });
+
+        endpoints.MapPost("/account/logout", async (
+            SignInManager<ApplicationUser> signInManager) =>
+        {
+            await signInManager.SignOutAsync();
+            return Results.Redirect("/login");
         });
 
         return endpoints;
