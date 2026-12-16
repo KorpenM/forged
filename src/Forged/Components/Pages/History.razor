@@ -7,19 +7,19 @@
 @inject ForgedDbContext Db
 @inject AuthenticationStateProvider AuthStateProvider
 
-<PageTitle>FORGED – Historik</PageTitle>
+<PageTitle>FORGED – History</PageTitle>
 
 <div class="page-header">
     <div>
-        <h1>Träningshistorik</h1>
-        <p class="text-muted">Följ din träningsmängd och se tidigare pass.</p>
+        <h1>Training History</h1>
+        <p class="text-muted">Keep track of your training sessions.</p>
     </div>
-    <a class="btn-primary" href="/workouts/create">+ Registrera pass</a>
+    <a class="btn-primary" href="/workouts/create">+ Log Session</a>
 </div>
 
 @if (loading)
 {
-    <div class="card">Laddar historiken...</div>
+    <div class="card">Loading...</div>
 }
 else if (!string.IsNullOrWhiteSpace(errorMessage))
 {
@@ -30,39 +30,39 @@ else
     <div class="stats-grid">
         <div class="stat-card">
             <div class="stat-value">@filteredWorkouts.Count</div>
-            <div class="stat-label">Pass i urvalet</div>
+            <div class="stat-label">Sessions in the filter</div>
         </div>
         <div class="stat-card">
             <div class="stat-value">@activeDays</div>
-            <div class="stat-label">Träningsdagar</div>
+            <div class="stat-label">Training Days</div>
         </div>
         <div class="stat-card">
             <div class="stat-value">@averagePerWeek.ToString("0.0")</div>
-            <div class="stat-label">Pass per vecka</div>
+            <div class="stat-label">Sessions per week</div>
         </div>
     </div>
 
     <div class="card">
-        <h2>Filtrera historik</h2>
+        <h2>Filter history</h2>
 
         <div class="history-filters">
             <div class="form-group">
-                <label class="form-label" for="fromDate">Från</label>
+                <label class="form-label" for="fromDate">From</label>
                 <input id="fromDate" class="form-control" type="date"
                        @bind="fromDate" />
             </div>
 
             <div class="form-group">
-                <label class="form-label" for="toDate">Till</label>
+                <label class="form-label" for="toDate">To</label>
                 <input id="toDate" class="form-control" type="date"
                        @bind="toDate" />
             </div>
 
             <div class="form-group">
-                <label class="form-label" for="activityFilter">Aktivitet</label>
+                <label class="form-label" for="activityFilter">Activity</label>
                 <select id="activityFilter" class="form-control"
                         @bind="selectedActivityId">
-                    <option value="0">Alla aktiviteter</option>
+                    <option value="0">All Activities</option>
                     @foreach (var activity in activityOptions)
                     {
                         <option value="@activity.Id">@activity.Name</option>
@@ -72,10 +72,10 @@ else
 
             <div class="form-actions">
                 <button type="button" class="btn-primary" @onclick="ApplyFilters">
-                    Filtrera
+                    Filter
                 </button>
                 <button type="button" class="btn-secondary" @onclick="ResetFilters">
-                    Rensa
+                    Clear
                 </button>
             </div>
         </div>
@@ -87,11 +87,11 @@ else
     </div>
 
     <div class="card">
-        <h2>Aktivitetsfördelning</h2>
+        <h2>Activities</h2>
 
         @if (activityStats.Count == 0)
         {
-            <p class="text-muted">Det finns inga pass i det valda urvalet.</p>
+            <p class="text-muted">There are no workouts in the selected filter.</p>
         }
         else
         {
@@ -114,11 +114,11 @@ else
     </div>
 
     <div class="card">
-        <h2>Alla träningspass</h2>
+        <h2>All Workouts</h2>
 
         @if (filteredWorkouts.Count == 0)
         {
-            <p class="text-muted">Inga träningspass matchar filtret.</p>
+            <p class="text-muted">No workout sessions match the filter.</p>
         }
         else
         {
@@ -126,9 +126,9 @@ else
                 <table class="data-table">
                     <thead>
                         <tr>
-                            <th>Datum</th>
-                            <th>Aktivitet</th>
-                            <th>Anteckningar</th>
+                            <th>Date</th>
+                            <th>Activity</th>
+                            <th>Notes</th>
                             <th></th>
                         </tr>
                     </thead>
@@ -144,8 +144,8 @@ else
                                         : workout.Notes)
                                 </td>
                                 <td class="history-actions">
-                                    <a href="@($"/workouts/details/{workout.Id}")">Visa</a>
-                                    <a href="@($"/workouts/edit/{workout.Id}")">Ändra</a>
+                                    <a href="@($"/workouts/details/{workout.Id}")">View</a>
+                                    <a href="@($"/workouts/edit/{workout.Id}")">Edit</a>
                                 </td>
                             </tr>
                         }
@@ -194,7 +194,7 @@ else
 
         if (string.IsNullOrWhiteSpace(userId))
         {
-            errorMessage = "Du måste vara inloggad för att visa historiken.";
+            errorMessage = "You must be logged in to view the history.";
             loading = false;
             return;
         }
@@ -224,7 +224,7 @@ else
         }
         catch
         {
-            errorMessage = "Det gick inte att läsa in träningshistoriken.";
+            errorMessage = "Could not load the workout history.";
         }
         finally
         {
@@ -239,7 +239,7 @@ else
         if (fromDate.HasValue && toDate.HasValue &&
             fromDate.Value.Date > toDate.Value.Date)
         {
-            filterMessage = "Startdatum kan inte ligga efter slutdatum.";
+            filterMessage = "Startdate cannot be after end date.";
             filteredWorkouts = [];
             UpdateStatistics();
             return;
@@ -293,7 +293,7 @@ else
         averagePerWeek = filteredWorkouts.Count / weeks;
 
         var grouped = filteredWorkouts
-            .GroupBy(w => w.ActivityType?.Name ?? "Okänd aktivitet")
+            .GroupBy(w => w.ActivityType?.Name ?? "Unknown Activity")
             .Select(g => new
             {
                 Name = g.Key,

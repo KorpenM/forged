@@ -12,40 +12,40 @@
                 </NavLink>
 
                 <NavLink class="nav-link" href="/workouts">
-                    📋 Träningspass
+                    📋 Workouts
                 </NavLink>
 
                 <NavLink class="nav-link" href="/workouts/create">
-                    ➕ Registrera pass
+                    ➕ Log Workout
                 </NavLink>
 
                 <NavLink class="nav-link" href="/calendar">
-                    🗓️ Kalender
+                    🗓️ Calendar
                 </NavLink>
 
                 <NavLink class="nav-link" href="/history">
-                    📈 Historik
+                    📈 History
                 </NavLink>
 
                 <NavLink class="nav-link" href="/settings/activity-fields">
-                    ⚙️ Aktiviteter och fält
+                    ⚙️ Activity Types and Fields
                 </NavLink>
 
                 <NavLink class="nav-link" href="/settings/profile">
-                    👤 Profil
+                    👤 Profile
                 </NavLink>
 
                 <div class="sidebar-user">
-                    <span class="sidebar-user-label">Inloggad</span>
+                    <span class="sidebar-user-label">Logged In</span>
                     <span class="sidebar-user-name">
-                        @(auth.User.Identity?.Name ?? "Användare")
+                        @(auth.User.Identity?.Name ?? "User")
                     </span>
                 </div>
 
                 <form method="post" action="/account/logout" class="sidebar-logout">
                     <AntiforgeryToken />
                     <button type="submit" class="nav-link">
-                        🚪 Logga ut
+                        🚪 Logout
                     </button>
                 </form>
             </nav>
@@ -54,11 +54,11 @@
         <NotAuthorized>
             <nav class="nav-links">
                 <NavLink class="nav-link" href="/login">
-                    🔐 Logga in
+                    🔐 Login
                 </NavLink>
 
                 <NavLink class="nav-link" href="/register">
-                    ✨ Skapa konto
+                    ✨ Create Account
                 </NavLink>
             </nav>
         </NotAuthorized>

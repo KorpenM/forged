@@ -3,11 +3,11 @@
 
 @inject NavigationManager Navigation
 
-<PageTitle>Skapa konto | FORGED</PageTitle>
+<PageTitle>Create Account | FORGED</PageTitle>
 
 <div class="container mt-5" style="max-width: 450px;">
-    <h2>Skapa konto</h2>
-    <p class="text-muted">Börja registrera din träning med FORGED.</p>
+    <h2>Create Account</h2>
+    <p class="text-muted">Get started with your training journey with FORGED.</p>
 
     @if (HasQuery("error"))
     {
@@ -20,7 +20,7 @@
         <AntiforgeryToken />
 
         <div class="mb-3">
-            <label class="form-label" for="name">Namn</label>
+            <label class="form-label" for="name">Name</label>
             <input class="form-control"
                    id="name"
                    name="name"
@@ -30,7 +30,7 @@
         </div>
 
         <div class="mb-3">
-            <label class="form-label" for="email">E-postadress</label>
+            <label class="form-label" for="email">Email</label>
             <input class="form-control"
                    id="email"
                    name="email"
@@ -41,7 +41,7 @@
         </div>
 
         <div class="mb-3">
-            <label class="form-label" for="password">Lösenord</label>
+            <label class="form-label" for="password">Password</label>
             <input class="form-control"
                    id="password"
                    name="password"
@@ -51,13 +51,13 @@
                    required />
 
             <small class="text-muted">
-                Minst 10 tecken, med versaler, gemener och minst en siffra.
+                Minimum 10 characters, with uppercase, lowercase and at least one digit.
             </small>
         </div>
 
         <div class="mb-3">
             <label class="form-label" for="confirmPassword">
-                Bekräfta lösenord
+                Confirm Password
             </label>
             <input class="form-control"
                    id="confirmPassword"
@@ -69,13 +69,13 @@
         </div>
 
         <button type="submit" class="btn btn-success w-100">
-            Skapa konto
+            Create Account
         </button>
     </form>
 
     <p class="mt-3">
-        Har du redan ett konto?
-        <a href="/login">Logga in</a>
+        Already have an account?
+        <a href="/login">Login</a>
     </p>
 </div>
 
@@ -96,18 +96,18 @@
                 .ParseQuery(new Uri(Navigation.Uri).Query);
 
             if (!query.TryGetValue("error", out var error))
-                return "Något gick fel. Försök igen.";
+                return "Something went wrong. Please try again.";
 
             return error.ToString() switch
             {
-                "required" => "Fyll i samtliga fält.",
-                "name" => "Namnet får innehålla högst 100 tecken.",
-                "email" => "Ange en giltig e-postadress.",
-                "password" => "Lösenordet uppfyller inte lösenordskraven.",
-                "passwordmatch" => "Lösenorden matchar inte.",
-                "emailtaken" => "E-postadressen används redan.",
-                "validation" => "Kontot kunde inte skapas. Kontrollera uppgifterna.",
-                _ => "Något gick fel. Försök igen."
+                "required" => "Please fill in all fields.",
+                "name" => "Name can contain at most 100 characters.",
+                "email" => "Please enter a valid email address.",
+                "password" => "The password does not meet the requirements.",
+                "passwordmatch" => "The passwords do not match.",
+                "emailtaken" => "The email address is already in use.",
+                "validation" => "The account could not be created. Please check your information.",
+                _ => "Something went wrong. Please try again."
             };
         }
     }

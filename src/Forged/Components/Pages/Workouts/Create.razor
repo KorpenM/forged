@@ -27,17 +27,17 @@
     }
 
     <div class="form-group">
-        <label class="form-label" for="workoutDate">Datum</label>
+        <label class="form-label" for="workoutDate">Date</label>
         <input id="workoutDate" type="date" class="form-control"
                @bind="session.Date" />
     </div>
 
     <div class="form-group">
-        <label class="form-label" for="activityType">Aktivitet</label>
+        <label class="form-label" for="activityType">Activity</label>
         <select id="activityType" class="form-control"
                 @bind="session.ActivityTypeId"
                 @bind:after="LoadFields">
-            <option value="0">Välj aktivitet</option>
+            <option value="0">Select Activity</option>
             @foreach (var activity in activityTypes)
             {
                 <option value="@activity.Id">@activity.Name</option>
@@ -164,9 +164,9 @@
     <div class="form-actions">
         <button type="button" class="btn-primary"
                 disabled="@saving" @onclick="Save">
-            @(saving ? "Sparar..." : "Spara träningspass")
+            @(saving ? "Saving..." : "Save Workout Session")
         </button>
-        <a href="/workouts" class="btn-secondary">Avbryt</a>
+        <a href="/workouts" class="btn-secondary">Cancel</a>
     </div>
 </div>
 
@@ -230,7 +230,7 @@
         if (!activityIsAllowed)
         {
             session.ActivityTypeId = 0;
-            validationMessage = "Den valda aktiviteten är inte tillgänglig.";
+            validationMessage = "The selected activity is no longer available.";
             return;
         }
 
@@ -349,19 +349,19 @@
 
         if (string.IsNullOrWhiteSpace(userId))
         {
-            validationMessage = "Du måste vara inloggad för att spara ett träningspass.";
+            validationMessage = "You must be logged in to save a workout session.";
             return;
         }
 
         if (session.ActivityTypeId <= 0)
         {
-            validationMessage = "Välj en aktivitet.";
+            validationMessage = "Select an activity.";
             return;
         }
 
         if (session.Date == default)
         {
-            validationMessage = "Ange ett giltigt datum.";
+            validationMessage = "Enter a valid date.";
             return;
         }
 
@@ -369,7 +369,7 @@
 
         if (session.Notes.Length > 4000)
         {
-            validationMessage = "Anteckningarna får innehålla högst 4000 tecken.";
+            validationMessage = "Notes may contain at most 4000 characters.";
             return;
         }
 
@@ -377,7 +377,7 @@
             .SelectMany(groups => groups)
             .Any(group => group.Note.Length > 2000))
         {
-            validationMessage = "En övningsanteckning får innehålla högst 2000 tecken.";
+            validationMessage = "Workout notes may contain at most 2000 characters.";
             return;
         }
 
@@ -393,7 +393,7 @@
 
             if (!activityIsAllowed)
             {
-                validationMessage = "Den valda aktiviteten är inte längre tillgänglig.";
+                validationMessage = "The selected activity is no longer available.";
                 return;
             }
 
@@ -404,7 +404,7 @@
 
             if (submittedValues.Any(v => !currentFieldIds.Contains(v.FieldId)))
             {
-                validationMessage = "Aktivitetsfälten har ändrats. Ladda om sidan och försök igen.";
+                validationMessage = "Activity fields have been changed. Please reload the page and try again.";
                 return;
             }
 
@@ -455,7 +455,7 @@
 
                 if (definition.Any(f => f.IsRequired) && groups.Count == 0)
                 {
-                    validationMessage = $"Lägg till minst en grupp för {definition.Key}.";
+                    validationMessage = $"Add at least one group for {definition.Key}.";
                     return;
                 }
             }
@@ -503,7 +503,7 @@
         }
         catch
         {
-            validationMessage = "Ett fel uppstod när träningspasset skulle sparas. Försök igen.";
+            validationMessage = "An error occurred while saving the workout session.";
         }
         finally
         {
