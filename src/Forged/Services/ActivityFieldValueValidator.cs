@@ -1,43 +1,37 @@
-﻿
-using System.Globalization;
+﻿using System.Globalization;
 using Forged.Models.Activity;
 
 namespace Forged.Services;
 
 public static class ActivityFieldValueValidator
 {
-    private const int MaximumTextLength = 4000;
-
     public static bool TryValidate(
         ActivityField field,
         string? value,
         out string error)
     {
-        error = string.Empty;
-        value ??= string.Empty;
+        error = "";
+        value ??= "";
 
-        value = value.Trim();
-
-        if (field.IsRequired && string.IsNullOrWhiteSpace(value))
+        if (value.Length > 4000)
         {
-            error = $"{field.Label} är obligatoriskt.";
+            error = $"Fältet '{field.Label}' får innehålla högst 4000 tecken.";
             return false;
         }
 
         if (string.IsNullOrWhiteSpace(value))
-            return true;
-
-        if (value.Length > MaximumTextLength)
         {
-            error = $"{field.Label} får innehålla högst {MaximumTextLength} tecken.";
-            return false;
+            if (field.IsRequired)
+            {
+                error = $"Fältet '{field.Label}' är obligatoriskt.";
+                return false;
+            }
+
+            return true;
         }
 
         switch (field.FieldType)
         {
-            case "Text":
-                return true;
-
             case "Number":
                 if (!decimal.TryParse(
                     value,
@@ -45,50 +39,46 @@ public static class ActivityFieldValueValidator
                     CultureInfo.InvariantCulture,
                     out _))
                 {
-                    error = $"{field.Label} måste vara ett giltigt tal.";
+                    error = $"Fältet '{field.Label}' måste innehålla ett giltigt tal.";
                     return false;
                 }
-
-                return true;
+                break;
 
             case "Duration":
-                if (!TimeSpan.TryParse(
-                    value,
-                    CultureInfo.InvariantCulture,
-                    out var duration) ||
-                    duration < TimeSpan.Zero)
+                if (!TimeSpan.TryParse(value, CultureInfo.InvariantCulture, out _))
                 {
-                    error = $"{field.Label} måste vara en giltig positiv tidslängd.";
+                    error = $"Fältet '{field.Label}' måste anges som en giltig tid, till exempel 00:45:00.";
                     return false;
                 }
-
-                return true;
+                break;
 
             case "Date":
-                if (!DateOnly.TryParse(
-                    value,
-                    CultureInfo.InvariantCulture,
-                    DateTimeStyles.None,
-                    out _))
+                if (!DateOnly.TryParse(value, CultureInfo.InvariantCulture, out _))
                 {
-                    error = $"{field.Label} måste vara ett giltigt datum.";
+                    error = $"Fältet '{field.Label}' måste innehålla ett giltigt datum.";
                     return false;
                 }
-
-                return true;
+                break;
 
             case "Boolean":
-                if (!bool.TryParse(value, out _))
+                if (!bool.TryParse(value, out var booleanValue))
                 {
-                    error = $"{field.Label} måste vara ett giltigt ja/nej-värde.";
+                    error = $"Fältet '{field.Label}' måste vara Ja eller Nej.";
                     return false;
                 }
 
-                return true;
+                if (field.IsRequired && !booleanValue)
+                {
+                    error = $"Fältet '{field.Label}' måste vara markerat.";
+                    return false;
+                }
+                break;
 
+            case "Text":
             default:
-                error = $"Fälttypen '{field.FieldType}' stöds inte.";
-                return false;
+                break;
         }
+
+        return true;
     }
 }

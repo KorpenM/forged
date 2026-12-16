@@ -1,156 +1,360 @@
 ﻿@page "/settings/activity-fields"
+@attribute [Authorize]
 @rendermode InteractiveServer
+@using System.Security.Claims
 @using Forged.Data
 @using Forged.Models.Activity
-@using Microsoft.AspNetCore.Components.Authorization
-@using Microsoft.EntityFrameworkCore
-@using System.Security.Claims
 @inject ForgedDbContext Db
 @inject AuthenticationStateProvider AuthStateProvider
 
-<PageTitle>Activity Fields | FORGED</PageTitle>
+<PageTitle>FORGED – Aktiviteter och fält</PageTitle>
 
-<h3>Customize Activity Fields</h3>
-
-<p>Choose an activity to customize its fields.</p>
-
-<div class="mb-3">
-    <label class="form-label">Category</label>
-    <select class="form-select"
-            @bind="selectedCategoryId"
-            @bind:after="CategoryChanged">
-        <option value="0">Select category</option>
-        @foreach (var category in categories)
-        {
-            <option value="@category.Id">@category.Name</option>
-        }
-    </select>
+<div class="page-header">
+    <div>
+        <h1>Aktiviteter och fält</h1>
+        <p class="text-muted">Anpassa standardaktiviteter eller skapa egna.</p>
+    </div>
 </div>
 
-@if (activityTypes.Any())
+@if (!string.IsNullOrWhiteSpace(statusMessage))
 {
-    <div class="mb-3">
-        <label class="form-label">Activity</label>
-        <select class="form-select"
-                @bind="selectedActivityTypeId"
-                @bind:after="ActivityChanged">
-            <option value="0">Select activity</option>
-            @foreach (var activity in activityTypes)
-            {
-                <option value="@activity.Id">@activity.Name</option>
-            }
-        </select>
-    </div>
+    <div class="alert alert-success">@statusMessage</div>
 }
 
-@if (!string.IsNullOrEmpty(validationMessage))
+@if (!string.IsNullOrWhiteSpace(errorMessage))
 {
-    <div class="alert alert-danger" role="alert">
-        @validationMessage
-    </div>
+    <div class="alert alert-danger">@errorMessage</div>
 }
 
-@if (activityFields.Any())
+@if (loading)
 {
-    <h4 class="mt-4">Customize fields</h4>
+    <div class="card">Laddar aktiviteter...</div>
+}
+else
+{
+    <div class="card">
+        <h2>Välj aktivitet</h2>
 
-    @foreach (var field in activityFields)
+        <div class="form-group">
+            <label class="form-label" for="categorySelect">Kategori</label>
+            <select id="categorySelect" class="form-control"
+                    @bind="selectedCategoryId"
+                    @bind:after="CategoryChanged">
+                <option value="0">Välj kategori</option>
+                @foreach (var category in categories)
+                {
+                    <option value="@category.Id">@category.Name</option>
+                }
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="activitySelect">Aktivitet</label>
+            <select id="activitySelect" class="form-control"
+                    @bind="selectedActivityId"
+                    @bind:after="ActivityChanged">
+                <option value="0">Välj aktivitet</option>
+                @foreach (var activity in activityTypes)
+                {
+                    <option value="@activity.Id">
+                        @activity.Name
+                        @if (!activity.IsDefault)
+                        {
+                            <text> (egen)</text>
+                        }
+                    </option>
+                }
+            </select>
+        </div>
+    </div>
+
+    @if (selectedActivity is not null && selectedActivity.IsDefault)
     {
-        var hasOverride = fieldOverrides.TryGetValue(
-            field.Id, out var fieldOverride);
+        <div class="card">
+            <h2>Anpassa standardfält</h2>
+            <p class="text-muted">
+                Ändringarna gäller bara ditt konto. Standardinställningarna för andra användare påverkas inte.
+            </p>
 
-        <div class="card mb-3 p-3">
-            <div class="mb-3">
-                <label class="form-label">Field label</label>
-                <input class="form-control"
-                       value="@((hasOverride ? fieldOverride?.Label : null) ?? field.Label)"
-                       @onchange="e => SetLabel(field.Id, e.Value?.ToString())" />
+            @if (standardFields.Count == 0)
+            {
+                <p class="text-muted">Den här aktiviteten har inga standardfält.</p>
+            }
+            else
+            {
+                @foreach (var field in standardFields)
+                {
+                    fieldOverrides.TryGetValue(field.Id, out var fieldOverride);
+
+                    <div class="activity-field-editor" @key="field.Id">
+                        <div class="form-group">
+                            <label class="form-label">Fältnamn</label>
+                            <input class="form-control"
+                                   maxlength="100"
+                                   value="@(fieldOverride?.Label ?? field.Label)"
+                                   @onchange="e => SetLabel(field.Id, e.Value?.ToString())" />
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Fälttyp</label>
+                            <select class="form-control"
+                                    value="@(fieldOverride?.FieldType ?? field.FieldType)"
+                                    @onchange="e => SetFieldType(field.Id, e.Value?.ToString())">
+                                @foreach (var type in fieldTypes)
+                                {
+                                    <option value="@type">@type</option>
+                                }
+                            </select>
+                        </div>
+
+                        <label class="checkbox-field">
+                            <input type="checkbox"
+                                   checked="@(fieldOverride?.IsRequired ?? field.IsRequired)"
+                                   @onchange="e => SetRequired(field.Id, e.Value)" />
+                            <span>Obligatoriskt fält</span>
+                        </label>
+
+                        <label class="checkbox-field">
+                            <input type="checkbox"
+                                   checked="@(fieldOverride?.IsEnabled ?? true)"
+                                   @onchange="e => SetEnabled(field.Id, e.Value)" />
+                            <span>Aktiverat</span>
+                        </label>
+
+                        <button type="button" class="btn-ghost"
+                                @onclick="() => ResetField(field.Id)">
+                            Återställ standardvärden
+                        </button>
+                    </div>
+                }
+            }
+        </div>
+    }
+
+    @if (selectedActivity is not null && !selectedActivity.IsDefault)
+    {
+        <div class="card">
+            <div class="section-header">
+                <h2>Mina egna fält</h2>
             </div>
 
-            <div class="form-check mb-2">
-                <input class="form-check-input"
-                       type="checkbox"
-                       checked="@(fieldOverride?.IsRequired ?? field.IsRequired)"
-                       @onchange="e => SetRequired(field.Id, e.Value)" />
-                <label class="form-check-label">Required field</label>
+            @if (ownFields.Count == 0)
+            {
+                <p class="text-muted">Du har inte skapat några fält för aktiviteten ännu.</p>
+            }
+            else
+            {
+                @foreach (var field in ownFields)
+                {
+                    <div class="activity-field-editor" @key="field.Id">
+                        <div class="form-group">
+                            <label class="form-label">Fältnamn</label>
+                            <input class="form-control" maxlength="100"
+                                   value="@field.Label"
+                                   @onchange="e => UpdateOwnFieldLabel(field.Id, e.Value?.ToString())" />
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Fälttyp</label>
+                            <select class="form-control" value="@field.FieldType"
+                                    @onchange="e => UpdateOwnFieldType(field.Id, e.Value?.ToString())">
+                                @foreach (var type in fieldTypes)
+                                {
+                                    <option value="@type">@type</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Grupp</label>
+                            <input class="form-control" maxlength="60"
+                                   value="@field.GroupName"
+                                   @onchange="e => UpdateOwnFieldGroup(field.Id, e.Value?.ToString())" />
+                        </div>
+
+                        <label class="checkbox-field">
+                            <input type="checkbox" checked="@field.IsRequired"
+                                   @onchange="e => UpdateOwnFieldRequired(field.Id, e.Value)" />
+                            <span>Obligatoriskt fält</span>
+                        </label>
+
+                        <button type="button" class="btn-danger"
+                                @onclick="() => DeleteOwnField(field.Id)">
+                            Ta bort fält
+                        </button>
+                    </div>
+                }
+            }
+
+            <hr class="divider" />
+
+            <h3>Skapa nytt fält</h3>
+
+            <div class="form-group">
+                <label class="form-label" for="newFieldLabel">Fältnamn</label>
+                <input id="newFieldLabel" class="form-control" maxlength="100"
+                       @bind="newFieldLabel" />
             </div>
 
-            <div class="form-check">
-                <input class="form-check-input"
-                       type="checkbox"
-                       checked="@(fieldOverride?.IsEnabled ?? true)"
-                       @onchange="e => SetEnabled(field.Id, e.Value)" />
-                <label class="form-check-label">Enabled</label>
+            <div class="form-group">
+                <label class="form-label" for="newFieldType">Fälttyp</label>
+                <select id="newFieldType" class="form-control" @bind="newFieldType">
+                    @foreach (var type in fieldTypes)
+                    {
+                        <option value="@type">@type</option>
+                    }
+                </select>
             </div>
 
-            <button class="btn btn-outline-secondary btn-sm mt-3"
-                    @onclick="() => ResetField(field.Id)">
-                Reset to default
+            <div class="form-group">
+                <label class="form-label" for="newFieldGroup">
+                    Grupp (valfritt)
+                </label>
+                <input id="newFieldGroup" class="form-control" maxlength="60"
+                       @bind="newFieldGroup"
+                       placeholder="Exempelvis Övning eller Intervall" />
+            </div>
+
+            <label class="checkbox-field">
+                <input type="checkbox" @bind="newFieldRequired" />
+                <span>Obligatoriskt fält</span>
+            </label>
+
+            <button type="button" class="btn-primary"
+                    disabled="@busy" @onclick="CreateOwnField">
+                Skapa fält
+            </button>
+        </div>
+
+        <div class="card">
+            <h2>Hantera egen aktivitet</h2>
+            <p class="text-muted">
+                Du kan ta bort aktiviteten om den inte används i några träningspass.
+            </p>
+            <button type="button" class="btn-danger"
+                    disabled="@busy" @onclick="DeleteOwnActivity">
+                Ta bort min aktivitet
             </button>
         </div>
     }
+
+    <div class="card">
+        <h2>Skapa egen kategori</h2>
+
+        <div class="form-group">
+            <label class="form-label" for="newCategoryName">Kategorinamn</label>
+            <input id="newCategoryName" class="form-control" maxlength="80"
+                   @bind="newCategoryName"
+                   placeholder="Exempelvis Utomhus" />
+        </div>
+
+        <button type="button" class="btn-primary"
+                disabled="@busy" @onclick="CreateCategory">
+            Skapa kategori
+        </button>
+    </div>
+
+    <div class="card">
+        <h2>Skapa egen aktivitet</h2>
+
+        <div class="form-group">
+            <label class="form-label" for="newActivityCategory">
+                Kategori
+            </label>
+            <select id="newActivityCategory" class="form-control"
+                    @bind="newActivityCategoryId">
+                <option value="0">Välj kategori</option>
+                @foreach (var category in categories)
+                {
+                    <option value="@category.Id">@category.Name</option>
+                }
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="newActivityName">Aktivitetsnamn</label>
+            <input id="newActivityName" class="form-control" maxlength="80"
+                   @bind="newActivityName"
+                   placeholder="Exempelvis Trail Running" />
+        </div>
+
+        <button type="button" class="btn-primary"
+                disabled="@busy" @onclick="CreateOwnActivity">
+            Skapa aktivitet
+        </button>
+    </div>
 }
 
 @code {
-    private List<ActivityCategory> categories = new();
-    private List<ActivityType> activityTypes = new();
-    private List<ActivityField> activityFields = new();
+    private static readonly string[] fieldTypes =
+        ["Text", "Number", "Duration", "Date", "Boolean"];
 
-    private Dictionary<int, ActivityFieldOverride> fieldOverrides = new();
+    private bool loading = true;
+    private bool busy;
+    private string userId = "";
+
+    private string? statusMessage;
+    private string? errorMessage;
+
+    private List<ActivityCategory> categories = [];
+    private List<ActivityType> activityTypes = [];
+    private List<ActivityField> standardFields = [];
+    private List<ActivityField> ownFields = [];
+    private Dictionary<int, ActivityFieldOverride> fieldOverrides = [];
 
     private int selectedCategoryId;
-    private int selectedActivityTypeId;
+    private int selectedActivityId;
+    private ActivityType? selectedActivity;
 
-    private string? validationMessage;
+    private string newCategoryName = "";
+    private int newActivityCategoryId;
+    private string newActivityName = "";
+
+    private string newFieldLabel = "";
+    private string newFieldType = "Text";
+    private string newFieldGroup = "";
+    private bool newFieldRequired;
 
     protected override async Task OnInitializedAsync()
     {
-        var userId = await GetCurrentUserIdAsync();
+        try
+        {
+            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+            userId = authState.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
 
-        if (string.IsNullOrEmpty(userId))
-            return;
+            if (string.IsNullOrWhiteSpace(userId))
+                return;
 
+            await LoadCategories();
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task LoadCategories()
+    {
         categories = await Db.ActivityCategories
             .AsNoTracking()
+            .Where(c => c.IsDefault || c.UserId == userId)
             .OrderBy(c => c.Name)
             .ToListAsync();
     }
 
-    private async Task<string?> GetCurrentUserIdAsync()
-    {
-        var authState = await AuthStateProvider
-            .GetAuthenticationStateAsync();
-
-        return authState.User
-            .FindFirst(ClaimTypes.NameIdentifier)?.Value;
-    }
-
-    private async Task<bool> IsSelectedActivityAllowedAsync(string userId)
-    {
-        if (selectedActivityTypeId <= 0 || selectedCategoryId <= 0)
-            return false;
-
-        return await Db.ActivityTypes
-            .AsNoTracking()
-            .AnyAsync(a =>
-                a.Id == selectedActivityTypeId &&
-                a.ActivityCategoryId == selectedCategoryId &&
-                (a.IsDefault || a.UserId == userId));
-    }
-
     private async Task CategoryChanged()
     {
-        validationMessage = null;
-
-        selectedActivityTypeId = 0;
-        activityTypes.Clear();
-        activityFields.Clear();
+        selectedActivityId = 0;
+        selectedActivity = null;
+        standardFields.Clear();
+        ownFields.Clear();
         fieldOverrides.Clear();
 
-        var userId = await GetCurrentUserIdAsync();
-
-        if (string.IsNullOrEmpty(userId) || selectedCategoryId <= 0)
+        if (selectedCategoryId <= 0)
+        {
+            activityTypes.Clear();
             return;
+        }
 
         activityTypes = await Db.ActivityTypes
             .AsNoTracking()
@@ -163,171 +367,511 @@
 
     private async Task ActivityChanged()
     {
-        validationMessage = null;
-
-        activityFields.Clear();
+        standardFields.Clear();
+        ownFields.Clear();
         fieldOverrides.Clear();
+        selectedActivity = null;
 
-        var userId = await GetCurrentUserIdAsync();
-
-        if (string.IsNullOrEmpty(userId) ||
-            selectedActivityTypeId <= 0)
+        if (selectedActivityId <= 0)
             return;
 
-        var activityIsAllowed =
-            await IsSelectedActivityAllowedAsync(userId);
+        selectedActivity = await Db.ActivityTypes
+            .AsNoTracking()
+            .FirstOrDefaultAsync(a =>
+                a.Id == selectedActivityId &&
+                (a.IsDefault || a.UserId == userId));
 
-        if (!activityIsAllowed)
+        if (selectedActivity is null)
         {
-            selectedActivityTypeId = 0;
-            validationMessage = "The selected activity is not available.";
+            errorMessage = "Aktiviteten är inte tillgänglig.";
             return;
         }
 
-        // Endast globala standardfält kan anpassas med overrides.
-        activityFields = await Db.ActivityFields
-            .AsNoTracking()
-            .Where(f =>
-                f.ActivityTypeId == selectedActivityTypeId &&
-                f.UserId == null)
-            .OrderBy(f => f.SortOrder)
-            .ToListAsync();
+        if (selectedActivity.IsDefault)
+        {
+            standardFields = await Db.ActivityFields
+                .AsNoTracking()
+                .Where(f =>
+                    f.ActivityTypeId == selectedActivityId &&
+                    f.UserId == null)
+                .OrderBy(f => f.SortOrder)
+                .ToListAsync();
 
-        var fieldIds = activityFields
-            .Select(f => f.Id)
-            .ToList();
+            var ids = standardFields.Select(f => f.Id).ToList();
 
-        if (!fieldIds.Any())
-            return;
-
-        fieldOverrides = await Db.ActivityFieldOverrides
-            .Where(o =>
-                o.UserId == userId &&
-                fieldIds.Contains(o.ActivityFieldId))
-            .ToDictionaryAsync(o => o.ActivityFieldId);
+            fieldOverrides = await Db.ActivityFieldOverrides
+                .AsNoTracking()
+                .Where(o => o.UserId == userId && ids.Contains(o.ActivityFieldId))
+                .ToDictionaryAsync(o => o.ActivityFieldId);
+        }
+        else
+        {
+            ownFields = await Db.ActivityFields
+                .AsNoTracking()
+                .Where(f =>
+                    f.ActivityTypeId == selectedActivityId &&
+                    f.UserId == userId)
+                .OrderBy(f => f.SortOrder)
+                .ToListAsync();
+        }
     }
 
     private async Task<ActivityFieldOverride?> GetOrCreateOverride(int fieldId)
     {
-        var userId = await GetCurrentUserIdAsync();
-
-        if (string.IsNullOrEmpty(userId))
+        if (selectedActivity is null || !selectedActivity.IsDefault)
             return null;
 
-        // Kontrollera att aktiviteten fortfarande är tillgänglig.
-        if (!await IsSelectedActivityAllowedAsync(userId))
-            return null;
-
-        // Kontrollera att fältet är ett globalt fält
-        // för den valda aktiviteten.
-        var fieldIsAllowed = await Db.ActivityFields
+        var isValidField = await Db.ActivityFields
             .AsNoTracking()
             .AnyAsync(f =>
                 f.Id == fieldId &&
-                f.ActivityTypeId == selectedActivityTypeId &&
+                f.ActivityTypeId == selectedActivityId &&
                 f.UserId == null);
 
-        if (!fieldIsAllowed)
+        if (!isValidField)
             return null;
 
-        // Hämta endast en override som tillhör aktuell användare.
-        var fieldOverride = await Db.ActivityFieldOverrides
+        var existing = await Db.ActivityFieldOverrides
             .FirstOrDefaultAsync(o =>
-                o.ActivityFieldId == fieldId &&
-                o.UserId == userId);
+                o.UserId == userId &&
+                o.ActivityFieldId == fieldId);
 
-        if (fieldOverride != null)
+        if (existing is not null)
         {
-            fieldOverrides[fieldId] = fieldOverride;
-            return fieldOverride;
+            fieldOverrides[fieldId] = existing;
+            return existing;
         }
 
-        fieldOverride = new ActivityFieldOverride
+        var created = new ActivityFieldOverride
         {
             ActivityFieldId = fieldId,
             UserId = userId
         };
 
-        Db.ActivityFieldOverrides.Add(fieldOverride);
-        fieldOverrides[fieldId] = fieldOverride;
+        Db.ActivityFieldOverrides.Add(created);
+        await Db.SaveChangesAsync();
 
-        return fieldOverride;
+        fieldOverrides[fieldId] = created;
+        return created;
     }
 
-    private async Task SetLabel(int fieldId, string? label)
+    private async Task SetLabel(int fieldId, string? value)
     {
-        var fieldOverride = await GetOrCreateOverride(fieldId);
+        var label = value?.Trim();
 
-        if (fieldOverride == null)
+        if (label?.Length > 100)
+        {
+            errorMessage = "Fältnamnet får vara högst 100 tecken.";
+            return;
+        }
+
+        var fieldOverride = await GetOrCreateOverride(fieldId);
+        if (fieldOverride is null)
             return;
 
-        fieldOverride.Label = string.IsNullOrWhiteSpace(label)
-            ? null
-            : label.Trim();
+        fieldOverride.Label = string.IsNullOrWhiteSpace(label) ? null : label;
+        await SaveOverride();
+    }
 
-        await Db.SaveChangesAsync();
+    private async Task SetFieldType(int fieldId, string? value)
+    {
+        if (value is null || !fieldTypes.Contains(value))
+            return;
+
+        var fieldOverride = await GetOrCreateOverride(fieldId);
+        if (fieldOverride is null)
+            return;
+
+        fieldOverride.FieldType = value;
+        await SaveOverride();
     }
 
     private async Task SetRequired(int fieldId, object? value)
     {
-        var fieldOverride = await GetOrCreateOverride(fieldId);
-
-        if (fieldOverride == null)
+        if (!bool.TryParse(value?.ToString(), out var required))
             return;
 
-        if (bool.TryParse(value?.ToString(), out var result))
-        {
-            fieldOverride.IsRequired = result;
-            await Db.SaveChangesAsync();
-        }
+        var fieldOverride = await GetOrCreateOverride(fieldId);
+        if (fieldOverride is null)
+            return;
+
+        fieldOverride.IsRequired = required;
+        await SaveOverride();
     }
 
     private async Task SetEnabled(int fieldId, object? value)
     {
-        var fieldOverride = await GetOrCreateOverride(fieldId);
-
-        if (fieldOverride == null)
+        if (!bool.TryParse(value?.ToString(), out var enabled))
             return;
 
-        if (bool.TryParse(value?.ToString(), out var result))
+        var fieldOverride = await GetOrCreateOverride(fieldId);
+        if (fieldOverride is null)
+            return;
+
+        fieldOverride.IsEnabled = enabled;
+        await SaveOverride();
+    }
+
+    private async Task SaveOverride()
+    {
+        try
         {
-            fieldOverride.IsEnabled = result;
             await Db.SaveChangesAsync();
+            statusMessage = "Fältinställningen har sparats.";
+            errorMessage = null;
+        }
+        catch
+        {
+            errorMessage = "Det gick inte att spara fältinställningen.";
         }
     }
 
     private async Task ResetField(int fieldId)
     {
-        var userId = await GetCurrentUserIdAsync();
-
-        if (string.IsNullOrEmpty(userId))
-            return;
-
-        if (!await IsSelectedActivityAllowedAsync(userId))
-            return;
-
-        // Kontrollera både ägarskap och koppling till vald aktivitet.
-        var fieldIsAllowed = await Db.ActivityFields
-            .AsNoTracking()
-            .AnyAsync(f =>
-                f.Id == fieldId &&
-                f.ActivityTypeId == selectedActivityTypeId &&
-                f.UserId == null);
-
-        if (!fieldIsAllowed)
-            return;
-
         var fieldOverride = await Db.ActivityFieldOverrides
             .FirstOrDefaultAsync(o =>
-                o.ActivityFieldId == fieldId &&
-                o.UserId == userId);
+                o.UserId == userId &&
+                o.ActivityFieldId == fieldId);
 
-        if (fieldOverride == null)
+        if (fieldOverride is null)
             return;
 
         Db.ActivityFieldOverrides.Remove(fieldOverride);
+        await Db.SaveChangesAsync();
+
         fieldOverrides.Remove(fieldId);
+        statusMessage = "Fältet har återställts.";
+        errorMessage = null;
+    }
+
+    private async Task CreateCategory()
+    {
+        var name = newCategoryName.Trim();
+
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 80)
+        {
+            errorMessage = "Ange ett kategorinamn på högst 80 tecken.";
+            return;
+        }
+
+        if (await Db.ActivityCategories.AnyAsync(c =>
+            c.UserId == userId && c.Name == name))
+        {
+            errorMessage = "Du har redan en kategori med det namnet.";
+            return;
+        }
+
+        var category = new ActivityCategory
+        {
+            Name = name,
+            IsDefault = false,
+            UserId = userId
+        };
+
+        Db.ActivityCategories.Add(category);
+        await Db.SaveChangesAsync();
+
+        newCategoryName = "";
+        await LoadCategories();
+
+        statusMessage = "Kategorin har skapats.";
+        errorMessage = null;
+    }
+
+    private async Task CreateOwnActivity()
+    {
+        var name = newActivityName.Trim();
+
+        if (newActivityCategoryId <= 0 ||
+            string.IsNullOrWhiteSpace(name) ||
+            name.Length > 80)
+        {
+            errorMessage = "Välj en kategori och ange ett aktivitetsnamn på högst 80 tecken.";
+            return;
+        }
+
+        var categoryIsAllowed = await Db.ActivityCategories
+            .AsNoTracking()
+            .AnyAsync(c =>
+                c.Id == newActivityCategoryId &&
+                (c.IsDefault || c.UserId == userId));
+
+        if (!categoryIsAllowed)
+        {
+            errorMessage = "Den valda kategorin är inte tillgänglig.";
+            return;
+        }
+
+        if (await Db.ActivityTypes.AnyAsync(a =>
+            a.ActivityCategoryId == newActivityCategoryId &&
+            a.UserId == userId &&
+            a.Name == name))
+        {
+            errorMessage = "Du har redan en aktivitet med det namnet i kategorin.";
+            return;
+        }
+
+        var activity = new ActivityType
+        {
+            Name = name,
+            ActivityCategoryId = newActivityCategoryId,
+            IsDefault = false,
+            UserId = userId
+        };
+
+        Db.ActivityTypes.Add(activity);
+        await Db.SaveChangesAsync();
+
+        newActivityName = "";
+        selectedCategoryId = newActivityCategoryId;
+        await CategoryChanged();
+
+        selectedActivityId = activity.Id;
+        await ActivityChanged();
+
+        statusMessage = "Din aktivitet har skapats.";
+        errorMessage = null;
+    }
+
+    private async Task CreateOwnField()
+    {
+        if (selectedActivity is null ||
+            selectedActivity.IsDefault ||
+            selectedActivity.UserId != userId)
+        {
+            errorMessage = "Du kan bara lägga till fält i en egen aktivitet.";
+            return;
+        }
+
+        var label = newFieldLabel.Trim();
+        var group = newFieldGroup.Trim();
+
+        if (string.IsNullOrWhiteSpace(label) || label.Length > 100)
+        {
+            errorMessage = "Ange ett fältnamn på högst 100 tecken.";
+            return;
+        }
+
+        if (group.Length > 60)
+        {
+            errorMessage = "Gruppnamnet får vara högst 60 tecken.";
+            return;
+        }
+
+        if (!fieldTypes.Contains(newFieldType))
+        {
+            errorMessage = "Välj en giltig fälttyp.";
+            return;
+        }
+
+        var duplicate = await Db.ActivityFields.AnyAsync(f =>
+            f.ActivityTypeId == selectedActivityId &&
+            f.UserId == userId &&
+            f.Label == label);
+
+        if (duplicate)
+        {
+            errorMessage = "Det finns redan ett fält med det namnet.";
+            return;
+        }
+
+        var maxSortOrder = await Db.ActivityFields
+            .Where(f => f.ActivityTypeId == selectedActivityId && f.UserId == userId)
+            .Select(f => (int?)f.SortOrder)
+            .MaxAsync() ?? 0;
+
+        var field = new ActivityField
+        {
+            ActivityTypeId = selectedActivityId,
+            UserId = userId,
+            Name = label,
+            Label = label,
+            FieldType = newFieldType,
+            GroupName = string.IsNullOrWhiteSpace(group) ? null : group,
+            IsRequired = newFieldRequired,
+            SortOrder = maxSortOrder + 1
+        };
+
+        Db.ActivityFields.Add(field);
+        await Db.SaveChangesAsync();
+
+        newFieldLabel = "";
+        newFieldGroup = "";
+        newFieldType = "Text";
+        newFieldRequired = false;
+
+        await ActivityChanged();
+
+        statusMessage = "Fältet har skapats.";
+        errorMessage = null;
+    }
+
+    private async Task DeleteOwnField(int fieldId)
+    {
+        var field = await Db.ActivityFields
+            .FirstOrDefaultAsync(f =>
+                f.Id == fieldId &&
+                f.UserId == userId &&
+                f.ActivityTypeId == selectedActivityId);
+
+        if (field is null)
+            return;
+
+        var isUsed = await Db.ActivityDetails
+            .AnyAsync(d => d.ActivityFieldId == fieldId);
+
+        if (isUsed)
+        {
+            errorMessage = "Fältet används i träningshistoriken och kan därför inte tas bort.";
+            return;
+        }
+
+        Db.ActivityFields.Remove(field);
+        await Db.SaveChangesAsync();
+
+        await ActivityChanged();
+
+        statusMessage = "Fältet har tagits bort.";
+        errorMessage = null;
+    }
+
+    private async Task DeleteOwnActivity()
+    {
+        if (selectedActivity is null ||
+            selectedActivity.IsDefault ||
+            selectedActivity.UserId != userId)
+            return;
+
+        var isUsed = await Db.WorkoutSessions
+            .AnyAsync(w => w.ActivityTypeId == selectedActivityId && w.UserId == userId);
+
+        if (isUsed)
+        {
+            errorMessage = "Aktiviteten används i träningshistoriken och kan därför inte tas bort.";
+            return;
+        }
+
+        var activity = await Db.ActivityTypes
+            .FirstOrDefaultAsync(a =>
+                a.Id == selectedActivityId &&
+                a.UserId == userId &&
+                !a.IsDefault);
+
+        if (activity is null)
+            return;
+
+        var fields = await Db.ActivityFields
+            .Where(f => f.ActivityTypeId == activity.Id && f.UserId == userId)
+            .ToListAsync();
+
+        Db.ActivityFields.RemoveRange(fields);
+        Db.ActivityTypes.Remove(activity);
 
         await Db.SaveChangesAsync();
+
+        selectedActivityId = 0;
+        selectedActivity = null;
+        ownFields.Clear();
+
+        await CategoryChanged();
+
+        statusMessage = "Aktiviteten har tagits bort.";
+        errorMessage = null;
+    }
+
+    private async Task<ActivityField?> FindOwnField(int fieldId)
+    {
+        if (selectedActivity is null ||
+            selectedActivity.IsDefault ||
+            selectedActivity.UserId != userId)
+            return null;
+
+        return await Db.ActivityFields.FirstOrDefaultAsync(f =>
+            f.Id == fieldId &&
+            f.ActivityTypeId == selectedActivityId &&
+            f.UserId == userId);
+    }
+
+    private async Task UpdateOwnFieldLabel(int fieldId, string? value)
+    {
+        var label = value?.Trim();
+
+        if (string.IsNullOrWhiteSpace(label) || label.Length > 100)
+        {
+            errorMessage = "Fältnamnet måste innehålla 1–100 tecken.";
+            return;
+        }
+
+        var field = await FindOwnField(fieldId);
+        if (field is null)
+            return;
+
+        field.Label = label;
+        field.Name = label;
+
+        await Db.SaveChangesAsync();
+        await ActivityChanged();
+
+        statusMessage = "Fältnamnet har uppdaterats.";
+        errorMessage = null;
+    }
+
+    private async Task UpdateOwnFieldType(int fieldId, string? value)
+    {
+        if (value is null || !fieldTypes.Contains(value))
+            return;
+
+        var field = await FindOwnField(fieldId);
+        if (field is null)
+            return;
+
+        field.FieldType = value;
+
+        await Db.SaveChangesAsync();
+        await ActivityChanged();
+
+        statusMessage = "Fälttypen har uppdaterats.";
+        errorMessage = null;
+    }
+
+    private async Task UpdateOwnFieldGroup(int fieldId, string? value)
+    {
+        var group = value?.Trim() ?? "";
+
+        if (group.Length > 60)
+        {
+            errorMessage = "Gruppnamnet får vara högst 60 tecken.";
+            return;
+        }
+
+        var field = await FindOwnField(fieldId);
+        if (field is null)
+            return;
+
+        field.GroupName = string.IsNullOrWhiteSpace(group) ? null : group;
+
+        await Db.SaveChangesAsync();
+        await ActivityChanged();
+
+        statusMessage = "Fältgruppen har uppdaterats.";
+        errorMessage = null;
+    }
+
+    private async Task UpdateOwnFieldRequired(int fieldId, object? value)
+    {
+        if (!bool.TryParse(value?.ToString(), out var required))
+            return;
+
+        var field = await FindOwnField(fieldId);
+        if (field is null)
+            return;
+
+        field.IsRequired = required;
+
+        await Db.SaveChangesAsync();
+        await ActivityChanged();
+
+        statusMessage = "Fältinställningen har uppdaterats.";
+        errorMessage = null;
     }
 }
