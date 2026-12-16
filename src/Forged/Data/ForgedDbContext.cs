@@ -1,4 +1,5 @@
-﻿using Forged.Models;
+﻿
+using Forged.Models;
 using Forged.Models.User;
 using Forged.Models.Activity;
 using Forged.Models.Workout;
@@ -20,13 +21,13 @@ public class ForgedDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<ActivityCategory> ActivityCategories { get; set; }
     public DbSet<ActivityField> ActivityFields { get; set; }
     public DbSet<ActivityFieldOverride> ActivityFieldOverrides { get; set; }
-
+    public DbSet<ActivityGroupNote> ActivityGroupNotes { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
-        // Standardkategorier
+        // Standardcategories
         modelBuilder.Entity<ActivityCategory>().HasData(
             new ActivityCategory { Id = 1, Name = "Sports", IsDefault = true },
             new ActivityCategory { Id = 2, Name = "Running", IsDefault = true },
@@ -37,7 +38,7 @@ public class ForgedDbContext : IdentityDbContext<ApplicationUser>
             new ActivityCategory { Id = 7, Name = "Cycling", IsDefault = true }
         );
 
-        // Standardaktiviteter
+        // Standardactivities
         modelBuilder.Entity<ActivityType>().HasData(
             new ActivityType { Id = 1, Name = "Football", ActivityCategoryId = 1, IsDefault = true },
             new ActivityType { Id = 2, Name = "Basketball", ActivityCategoryId = 1, IsDefault = true },
@@ -50,10 +51,9 @@ public class ForgedDbContext : IdentityDbContext<ApplicationUser>
             new ActivityType { Id = 9, Name = "Cycling", ActivityCategoryId = 7, IsDefault = true }
         );
 
-
-        // Standardfält för aktiviteter
+        // Standardfield for activities
         modelBuilder.Entity<ActivityField>().HasData(
-            // Strength Training – upprepningsbar övningsgrupp
+            // Strength Training – repeatable
             new ActivityField { Id = 1, ActivityTypeId = 6, Name = "exercise", Label = "Exercise", FieldType = "Text", GroupName = "Exercise", SortOrder = 1 },
             new ActivityField { Id = 2, ActivityTypeId = 6, Name = "sets", Label = "Sets", FieldType = "Number", GroupName = "Exercise", SortOrder = 2 },
             new ActivityField { Id = 3, ActivityTypeId = 6, Name = "reps", Label = "Reps", FieldType = "Number", GroupName = "Exercise", SortOrder = 3 },
@@ -69,7 +69,7 @@ public class ForgedDbContext : IdentityDbContext<ApplicationUser>
 
             // Swimming
             new ActivityField { Id = 9, ActivityTypeId = 8, Name = "distance", Label = "Distance (meters)", FieldType = "Number", SortOrder = 1 },
-            new ActivityField { Id = 10, ActivityTypeId = 8, Name = "duration", Label = "Duration (minutes)", FieldType = "Number", SortOrder = 2 },
+            new ActivityField { Id = 10, ActivityTypeId = 8, Name = "duration", FieldType = "Number", SortOrder = 2 },
 
             // Football
             new ActivityField { Id = 11, ActivityTypeId = 1, Name = "duration", Label = "Duration (minutes)", FieldType = "Number", SortOrder = 1 },
@@ -84,7 +84,7 @@ public class ForgedDbContext : IdentityDbContext<ApplicationUser>
             new ActivityField { Id = 16, ActivityTypeId = 3, Name = "duration", Label = "Duration (minutes)", FieldType = "Number", SortOrder = 1 },
             new ActivityField { Id = 17, ActivityTypeId = 3, Name = "opponent", Label = "Opponent", FieldType = "Text", SortOrder = 2 },
 
-            // Calisthenics – upprepningsbara övningar
+            // Calisthenics – repeatable exercises
             new ActivityField { Id = 18, ActivityTypeId = 5, Name = "exercise", Label = "Exercise", FieldType = "Text", GroupName = "Exercise", SortOrder = 1 },
             new ActivityField { Id = 19, ActivityTypeId = 5, Name = "sets", Label = "Sets", FieldType = "Number", GroupName = "Exercise", SortOrder = 2 },
             new ActivityField { Id = 20, ActivityTypeId = 5, Name = "reps", Label = "Reps", FieldType = "Number", GroupName = "Exercise", SortOrder = 3 },
@@ -93,7 +93,6 @@ public class ForgedDbContext : IdentityDbContext<ApplicationUser>
             new ActivityField { Id = 21, ActivityTypeId = 7, Name = "rounds", Label = "Rounds", FieldType = "Number", SortOrder = 1 },
             new ActivityField { Id = 22, ActivityTypeId = 7, Name = "duration", Label = "Duration (minutes)", FieldType = "Number", SortOrder = 2 }
         );
-
 
         // WorkoutSession -> User
         modelBuilder.Entity<WorkoutSession>()
@@ -170,9 +169,26 @@ public class ForgedDbContext : IdentityDbContext<ApplicationUser>
             .HasForeignKey(o => o.UserId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        // En override per användare och standardfält
+        // One override per user and standardfield
         modelBuilder.Entity<ActivityFieldOverride>()
             .HasIndex(o => new { o.UserId, o.ActivityFieldId })
+            .IsUnique();
+
+        // ActivityGroupNote -> WorkoutSession
+        modelBuilder.Entity<ActivityGroupNote>()
+            .HasOne(n => n.WorkoutSession)
+            .WithMany()
+            .HasForeignKey(n => n.WorkoutSessionId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // One note per exercise group and workout session
+        modelBuilder.Entity<ActivityGroupNote>()
+            .HasIndex(n => new
+            {
+                n.WorkoutSessionId,
+                n.GroupName,
+                n.GroupIndex
+            })
             .IsUnique();
     }
 }
