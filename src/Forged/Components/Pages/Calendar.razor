@@ -12,15 +12,15 @@
 
 <div class="page-header">
     <div>
-        <h1>Träningskalender</h1>
-        <p class="text-muted">Översikt över dina registrerade träningspass.</p>
+        <h1>Workout Calendar</h1>
+        <p class="text-muted">Overview of your registered workout sessions.</p>
     </div>
-    <a class="btn-primary" href="/workouts/create">+ Registrera pass</a>
+    <a class="btn-primary" href="/workouts/create">+ Register Session</a>
 </div>
 
 @if (loading)
 {
-    <div class="card">Laddar kalendern...</div>
+    <div class="card">Loading calendar...</div>
 }
 else if (!string.IsNullOrWhiteSpace(errorMessage))
 {
@@ -30,10 +30,10 @@ else
 {
     <div class="card">
         <div class="calendar-toolbar">
-            <button type="button" class="btn-secondary" @onclick="PreviousMonth">‹ Föregående</button>
+            <button type="button" class="btn-secondary" @onclick="PreviousMonth">‹ Previous</button>
             <h2>@displayedMonth.ToString("MMMM yyyy", culture)</h2>
-            <button type="button" class="btn-secondary" @onclick="NextMonth">Nästa ›</button>
-            <button type="button" class="btn-ghost" @onclick="GoToToday">Idag</button>
+            <button type="button" class="btn-secondary" @onclick="NextMonth">Next ›</button>
+            <button type="button" class="btn-ghost" @onclick="GoToToday">Today</button>
         </div>
 
         <div class="calendar-grid">
@@ -71,11 +71,11 @@ else
     </div>
 
     <div class="card">
-        <h2>Pass i @displayedMonth.ToString("MMMM", culture)</h2>
+        <h2>Sessions in @displayedMonth.ToString("MMMM", culture)</h2>
 
         @if (monthSessions.Count == 0)
         {
-            <p class="text-muted">Du har inga registrerade träningspass den här månaden.</p>
+            <p class="text-muted">You have no registered workout sessions for this month.</p>
         }
         else
         {
@@ -83,9 +83,9 @@ else
                 <table class="data-table">
                     <thead>
                         <tr>
-                            <th>Datum</th>
-                            <th>Aktivitet</th>
-                            <th>Anteckningar</th>
+                            <th>Date</th>
+                            <th>Activity</th>
+                            <th>Notes</th>
                             <th></th>
                         </tr>
                     </thead>
@@ -96,7 +96,7 @@ else
                                 <td>@workout.Date.ToString("yyyy-MM-dd")</td>
                                 <td>@workout.ActivityType?.Name</td>
                                 <td>@(string.IsNullOrWhiteSpace(workout.Notes) ? "—" : workout.Notes)</td>
-                                <td><a href="@($"/workouts/details/{workout.Id}")">Visa</a></td>
+                                <td><a href="@($"/workouts/details/{workout.Id}")">View</a></td>
                             </tr>
                         }
                     </tbody>
@@ -124,7 +124,7 @@ else
 
         if (string.IsNullOrWhiteSpace(userId))
         {
-            errorMessage = "Du måste vara inloggad för att visa kalendern.";
+            errorMessage = "You must be logged in to view the calendar.";
             loading = false;
             return;
         }
@@ -154,7 +154,7 @@ else
         }
         catch
         {
-            errorMessage = "Det gick inte att läsa in kalendern. Försök igen.";
+            errorMessage = "Could not load the calendar.";
         }
         finally
         {

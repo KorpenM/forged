@@ -265,7 +265,7 @@ namespace Forged.Migrations
                             ActivityTypeId = 8,
                             FieldType = "Number",
                             IsRequired = false,
-                            Label = "Duration (minutes)",
+                            Label = "",
                             Name = "duration",
                             SortOrder = 2
                         },
@@ -429,6 +429,38 @@ namespace Forged.Migrations
                         .IsUnique();
 
                     b.ToTable("ActivityFieldOverrides");
+                });
+
+            modelBuilder.Entity("Forged.Models.Activity.ActivityGroupNote", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("GroupIndex")
+                        .HasColumnType("int");
+
+                    b.Property<string>("GroupName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int>("WorkoutSessionId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkoutSessionId", "GroupName", "GroupIndex")
+                        .IsUnique();
+
+                    b.ToTable("ActivityGroupNotes");
                 });
 
             modelBuilder.Entity("Forged.Models.Activity.ActivityType", b =>
@@ -829,6 +861,17 @@ namespace Forged.Migrations
                     b.Navigation("ActivityField");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Forged.Models.Activity.ActivityGroupNote", b =>
+                {
+                    b.HasOne("Forged.Models.Workout.WorkoutSession", "WorkoutSession")
+                        .WithMany()
+                        .HasForeignKey("WorkoutSessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("WorkoutSession");
                 });
 
             modelBuilder.Entity("Forged.Models.Activity.ActivityType", b =>

@@ -3,23 +3,23 @@
 
 @inject NavigationManager Navigation
 
-<PageTitle>Logga in | FORGED</PageTitle>
+<PageTitle>Login | FORGED</PageTitle>
 
 <div class="container mt-5" style="max-width: 450px;">
-    <h2>Välkommen tillbaka</h2>
-    <p class="text-muted">Logga in för att fortsätta din träningsresa.</p>
+    <h2>Login</h2>
+    <p class="text-muted">Log in to continue your fitness journey.</p>
 
     @if (HasQuery("registered"))
     {
         <div class="alert alert-success">
-            Kontot har skapats. Du kan nu logga in.
+            Account has been created. You can now log in.
         </div>
     }
 
     @if (HasQuery("loggedout"))
     {
         <div class="alert alert-success">
-            Du har loggats ut.
+            You have been logged out.
         </div>
     }
 
@@ -34,7 +34,7 @@
         <AntiforgeryToken />
 
         <div class="mb-3">
-            <label class="form-label" for="email">E-postadress</label>
+            <label class="form-label" for="email">Email Address</label>
             <input class="form-control"
                    id="email"
                    name="email"
@@ -45,7 +45,7 @@
         </div>
 
         <div class="mb-3">
-            <label class="form-label" for="password">Lösenord</label>
+            <label class="form-label" for="password">Password</label>
             <input class="form-control"
                    id="password"
                    name="password"
@@ -55,13 +55,13 @@
         </div>
 
         <button type="submit" class="btn btn-success w-100">
-            Logga in
+            Login
         </button>
     </form>
 
     <p class="mt-3">
-        Har du inget konto?
-        <a href="/register">Skapa konto</a>
+        Don't have an account?
+        <a href="/register">Create Account</a>
     </p>
 </div>
 
@@ -82,13 +82,13 @@
                 .ParseQuery(new Uri(Navigation.Uri).Query);
 
             if (!query.TryGetValue("error", out var error))
-                return "Något gick fel. Försök igen.";
+                return "Something went wrong. Please try again.";
 
             return error.ToString() switch
             {
-                "locked" => "Kontot är tillfälligt låst. Försök senare.",
-                "notallowed" => "Inloggning är inte tillåten för kontot.",
-                _ => "Felaktig e-postadress eller lösenord."
+                "locked" => "The account is temporarily locked. Please try again later.",
+                "notallowed" => "Login is not allowed for this account.",
+                _ => "Invalid email address or password."
             };
         }
     }

@@ -1,12 +1,14 @@
 ﻿@page "/workouts/details/{Id:int}"
 @attribute [Authorize]
 @rendermode InteractiveServer
+
 @using Microsoft.EntityFrameworkCore
 @using Microsoft.AspNetCore.Components.Authorization
 @using System.Security.Claims
 @using Forged.Data
 @using Forged.Models.Activity
 @using Forged.Models.Workout
+
 @inject ForgedDbContext Db
 @inject NavigationManager Nav
 @inject AuthenticationStateProvider AuthStateProvider
@@ -30,6 +32,7 @@ else
                 @session.Date.ToString("dddd, MMMM dd yyyy")
             </p>
         </div>
+
         <div style="display:flex;gap:10px;">
             <a href="/workouts/edit/@session.Id" class="btn-secondary">Edit</a>
             <a href="/workouts" class="btn-ghost">← Back</a>
@@ -44,6 +47,7 @@ else
                     @GetActivityName(session.ActivityType)
                 </span>
             </div>
+
             <div class="detail-item">
                 <label>Date</label>
                 <span>@session.Date.ToString("MMM dd, yyyy")</span>
@@ -84,6 +88,25 @@ else
                             </div>
                         }
                     </div>
+
+                    @{
+                        var exerciseNote = groupNotes.FirstOrDefault(n =>
+                            n.GroupName == group.Key &&
+                            n.GroupIndex == exercise.Key);
+                    }
+
+                    @if (exerciseNote != null &&
+                         !string.IsNullOrWhiteSpace(exerciseNote.Note))
+                    {
+                        <hr class="divider" />
+
+                        <div class="form-group exercise-note-display">
+                            <label class="form-label">Exercise Notes</label>
+                            <p style="white-space:pre-wrap;color:var(--text-primary);margin-top:8px;">
+                                @exerciseNote.Note
+                            </p>
+                        </div>
+                    }
                 </div>
             }
         }
@@ -91,9 +114,10 @@ else
         @if (!string.IsNullOrEmpty(session.Notes))
         {
             <hr class="divider" />
+
             <div class="form-group">
-                <label class="form-label">Notes</label>
-                <p style="color: var(--text-primary); white-space: pre-wrap;">
+                <label class="form-label">Notes for Entire Workout</label>
+                <p style="color:var(--text-primary);white-space:pre-wrap;">
                     @session.Notes
                 </p>
             </div>
@@ -102,14 +126,19 @@ else
 }
 
 @code {
-    [Parameter] public int Id { get; set; }
+    [Parameter]
+    public int Id { get; set; }
 
     private WorkoutSession? session;
-    private List<ActivityDetail> details = new();
+
+    private List<ActivityDetail> details = [];
+    private List<ActivityGroupNote> groupNotes = [];
+
     private bool loading = true;
 
     private IEnumerable<ActivityDetail> regularDetails =>
-        details.Where(d => string.IsNullOrEmpty(d.ActivityField?.GroupName));
+        details.Where(d =>
+            string.IsNullOrEmpty(d.ActivityField?.GroupName));
 
     private IEnumerable<(string Key, IOrderedEnumerable<IGrouping<int, ActivityDetail>> Value)> groupedDetails =>
         details
@@ -124,36 +153,48 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
-
-        var userId = authState.User
-            .FindFirst(ClaimTypes.NameIdentifier)?.Value;
-
-        if (string.IsNullOrEmpty(userId))
+        try
         {
-            loading = false;
-            return;
-        }
+            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
 
-        session = await Db.WorkoutSessions
-            .Include(w => w.ActivityType)
-            .FirstOrDefaultAsync(w => w.Id == Id && w.UserId == userId);
+            var userId = authState.User
+                .FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
-        if (session != null)
-        {
+            if (string.IsNullOrEmpty(userId))
+                return;
+
+            session = await Db.WorkoutSessions
+                .AsNoTracking()
+                .Include(w => w.ActivityType)
+                .FirstOrDefaultAsync(w =>
+                    w.Id == Id &&
+                    w.UserId == userId);
+
+            if (session == null)
+                return;
+
             details = await Db.ActivityDetails
+                .AsNoTracking()
                 .Include(d => d.ActivityField)
                 .Where(d =>
                     d.WorkoutSessionId == session.Id &&
-                    d.ActivityField != null &&  
+                    d.ActivityField != null &&
                     (d.ActivityField.UserId == null ||
                      d.ActivityField.UserId == userId))
                 .OrderBy(d => d.ActivityField!.SortOrder)
                 .ThenBy(d => d.GroupIndex)
                 .ToListAsync();
-        }
 
-        loading = false;
+            // Get group notes for the owned workout session.
+            groupNotes = await Db.ActivityGroupNotes
+                .AsNoTracking()
+                .Where(n => n.WorkoutSessionId == session.Id)
+                .ToListAsync();
+        }
+        finally
+        {
+            loading = false;
+        }
     }
 
     private string GetBadgeClass(ActivityType? type) => type?.Name switch

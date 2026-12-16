@@ -8,22 +8,22 @@
 @inject SignInManager<ApplicationUser> SignInManager
 @inject AuthenticationStateProvider AuthStateProvider
 
-<PageTitle>FORGED – Profil</PageTitle>
+<PageTitle>FORGED – Profile</PageTitle>
 
 <div class="page-header">
     <div>
-        <h1>Profil och inställningar</h1>
-        <p class="text-muted">Hantera dina personuppgifter och ditt lösenord.</p>
+        <h1>Profile and Settings</h1>
+        <p class="text-muted">Manage your personal information and password.</p>
     </div>
 </div>
 
 @if (loading)
 {
-    <div class="card">Laddar profil...</div>
+    <div class="card">Loading profile...</div>
 }
 else if (user is null)
 {
-    <div class="alert alert-danger">Kunde inte hitta användarkontot.</div>
+    <div class="alert alert-danger">Could not find the user account.</div>
 }
 else
 {
@@ -38,58 +38,58 @@ else
     }
 
     <div class="card profile-card">
-        <h2>Personuppgifter</h2>
+        <h2>Personal Information</h2>
 
         <div class="form-group">
-            <label class="form-label" for="profileName">Namn</label>
+            <label class="form-label" for="profileName">Name</label>
             <input id="profileName" class="form-control" maxlength="100"
                    @bind="name" />
         </div>
 
         <div class="form-group">
-            <label class="form-label" for="profileEmail">E-postadress</label>
+            <label class="form-label" for="profileEmail">Email</label>
             <input id="profileEmail" class="form-control" value="@user.Email" disabled />
             <small class="text-muted">
-                E-postadressen ändras inte här.
+                The email address cannot be changed here.
             </small>
         </div>
 
         <div class="form-group">
-            <label class="form-label" for="profilePhone">Telefonnummer</label>
+            <label class="form-label" for="profilePhone">Phone Number</label>
             <input id="profilePhone" class="form-control" maxlength="30"
                    @bind="phoneNumber" />
         </div>
 
         <button type="button" class="btn-primary"
                 disabled="@savingProfile" @onclick="SaveProfile">
-            @(savingProfile ? "Sparar..." : "Spara profil")
+            @(savingProfile ? "Saving..." : "Save Profile")
         </button>
     </div>
 
     <div class="card profile-card">
-        <h2>Byt lösenord</h2>
+        <h2>Change Password</h2>
 
         <div class="form-group">
-            <label class="form-label" for="currentPassword">Nuvarande lösenord</label>
+            <label class="form-label" for="currentPassword">Current Password</label>
             <input id="currentPassword" class="form-control" type="password"
                    autocomplete="current-password" @bind="currentPassword" />
         </div>
 
         <div class="form-group">
-            <label class="form-label" for="newPassword">Nytt lösenord</label>
+            <label class="form-label" for="newPassword">New Password</label>
             <input id="newPassword" class="form-control" type="password"
                    autocomplete="new-password" @bind="newPassword" />
         </div>
 
         <div class="form-group">
-            <label class="form-label" for="confirmPassword">Bekräfta nytt lösenord</label>
+            <label class="form-label" for="confirmPassword">Confirm New Password</label>
             <input id="confirmPassword" class="form-control" type="password"
                    autocomplete="new-password" @bind="confirmPassword" />
         </div>
 
         <button type="button" class="btn-primary"
                 disabled="@savingPassword" @onclick="ChangePassword">
-            @(savingPassword ? "Uppdaterar..." : "Byt lösenord")
+            @(savingPassword ? "Updating..." : "Change Password")
         </button>
     </div>
 }
@@ -139,19 +139,19 @@ else
 
         if (string.IsNullOrWhiteSpace(name))
         {
-            errorMessage = "Du måste ange ett namn.";
+            errorMessage = "You must enter a name.";
             return;
         }
 
         if (name.Trim().Length > 100)
         {
-            errorMessage = "Namnet får vara högst 100 tecken.";
+            errorMessage = "Name must be no more than 100 characters long.";
             return;
         }
 
         if (phoneNumber.Length > 30)
         {
-            errorMessage = "Telefonnumret får vara högst 30 tecken.";
+            errorMessage = "Phone number must be no more than 30 characters long.";
             return;
         }
 
@@ -173,7 +173,7 @@ else
             }
 
             await SignInManager.RefreshSignInAsync(user);
-            statusMessage = "Profilen har sparats.";
+            statusMessage = "Your profile has been saved.";
         }
         finally
         {
@@ -193,19 +193,19 @@ else
             string.IsNullOrWhiteSpace(newPassword) ||
             string.IsNullOrWhiteSpace(confirmPassword))
         {
-            errorMessage = "Fyll i samtliga lösenordsfält.";
+            errorMessage = "Please fill in all password fields.";
             return;
         }
 
         if (newPassword != confirmPassword)
         {
-            errorMessage = "De nya lösenorden matchar inte.";
+            errorMessage = "The new passwords do not match.";
             return;
         }
 
         if (newPassword == currentPassword)
         {
-            errorMessage = "Det nya lösenordet måste skilja sig från det nuvarande.";
+            errorMessage = "The new password must be different from the current password.";
             return;
         }
 
@@ -230,7 +230,7 @@ else
             newPassword = "";
             confirmPassword = "";
 
-            statusMessage = "Lösenordet har ändrats.";
+            statusMessage = "Your password has been changed.";
         }
         finally
         {

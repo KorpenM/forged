@@ -7,12 +7,12 @@
 @inject ForgedDbContext Db
 @inject AuthenticationStateProvider AuthStateProvider
 
-<PageTitle>FORGED – Aktiviteter och fält</PageTitle>
+<PageTitle>FORGED – Activity Fields</PageTitle>
 
 <div class="page-header">
     <div>
-        <h1>Aktiviteter och fält</h1>
-        <p class="text-muted">Anpassa standardaktiviteter eller skapa egna.</p>
+        <h1>Activity Types and Fields</h1>
+        <p class="text-muted">Customize default activity types or create your own.</p>
     </div>
 </div>
 
@@ -28,19 +28,19 @@
 
 @if (loading)
 {
-    <div class="card">Laddar aktiviteter...</div>
+    <div class="card">Loading activities...</div>
 }
 else
 {
     <div class="card">
-        <h2>Välj aktivitet</h2>
+        <h2>Select Activity</h2>
 
         <div class="form-group">
-            <label class="form-label" for="categorySelect">Kategori</label>
+            <label class="form-label" for="categorySelect">Category</label>
             <select id="categorySelect" class="form-control"
                     @bind="selectedCategoryId"
                     @bind:after="CategoryChanged">
-                <option value="0">Välj kategori</option>
+                <option value="0">Select Category</option>
                 @foreach (var category in categories)
                 {
                     <option value="@category.Id">@category.Name</option>
@@ -49,18 +49,18 @@ else
         </div>
 
         <div class="form-group">
-            <label class="form-label" for="activitySelect">Aktivitet</label>
+            <label class="form-label" for="activitySelect">Activity</label>
             <select id="activitySelect" class="form-control"
                     @bind="selectedActivityId"
                     @bind:after="ActivityChanged">
-                <option value="0">Välj aktivitet</option>
+                <option value="0">Select Activity</option>
                 @foreach (var activity in activityTypes)
                 {
                     <option value="@activity.Id">
                         @activity.Name
                         @if (!activity.IsDefault)
                         {
-                            <text> (egen)</text>
+                            <text> (custom)</text>
                         }
                     </option>
                 }
@@ -73,12 +73,12 @@ else
         <div class="card">
             <h2>Anpassa standardfält</h2>
             <p class="text-muted">
-                Ändringarna gäller bara ditt konto. Standardinställningarna för andra användare påverkas inte.
+                This activity type is a default activity type. You can customize the field labels, types, and required status for your account. These changes will not affect other users.
             </p>
 
             @if (standardFields.Count == 0)
             {
-                <p class="text-muted">Den här aktiviteten har inga standardfält.</p>
+                <p class="text-muted">This activity has no default fields.</p>
             }
             else
             {
@@ -88,7 +88,7 @@ else
 
                     <div class="activity-field-editor" @key="field.Id">
                         <div class="form-group">
-                            <label class="form-label">Fältnamn</label>
+                            <label class="form-label">Field Name</label>
                             <input class="form-control"
                                    maxlength="100"
                                    value="@(fieldOverride?.Label ?? field.Label)"
@@ -96,7 +96,7 @@ else
                         </div>
 
                         <div class="form-group">
-                            <label class="form-label">Fälttyp</label>
+                            <label class="form-label">Field Type</label>
                             <select class="form-control"
                                     value="@(fieldOverride?.FieldType ?? field.FieldType)"
                                     @onchange="e => SetFieldType(field.Id, e.Value?.ToString())">
@@ -123,7 +123,7 @@ else
 
                         <button type="button" class="btn-ghost"
                                 @onclick="() => ResetField(field.Id)">
-                            Återställ standardvärden
+                            Reset Default Values
                         </button>
                     </div>
                 }
@@ -140,7 +140,7 @@ else
 
             @if (ownFields.Count == 0)
             {
-                <p class="text-muted">Du har inte skapat några fält för aktiviteten ännu.</p>
+                <p class="text-muted">You haven't created any fields for this activity yet.</p>
             }
             else
             {
@@ -148,14 +148,14 @@ else
                 {
                     <div class="activity-field-editor" @key="field.Id">
                         <div class="form-group">
-                            <label class="form-label">Fältnamn</label>
+                            <label class="form-label">Field Name</label>
                             <input class="form-control" maxlength="100"
                                    value="@field.Label"
                                    @onchange="e => UpdateOwnFieldLabel(field.Id, e.Value?.ToString())" />
                         </div>
 
                         <div class="form-group">
-                            <label class="form-label">Fälttyp</label>
+                            <label class="form-label">Field Type</label>
                             <select class="form-control" value="@field.FieldType"
                                     @onchange="e => UpdateOwnFieldType(field.Id, e.Value?.ToString())">
                                 @foreach (var type in fieldTypes)
@@ -166,7 +166,7 @@ else
                         </div>
 
                         <div class="form-group">
-                            <label class="form-label">Grupp</label>
+                            <label class="form-label">Group</label>
                             <input class="form-control" maxlength="60"
                                    value="@field.GroupName"
                                    @onchange="e => UpdateOwnFieldGroup(field.Id, e.Value?.ToString())" />
@@ -175,12 +175,12 @@ else
                         <label class="checkbox-field">
                             <input type="checkbox" checked="@field.IsRequired"
                                    @onchange="e => UpdateOwnFieldRequired(field.Id, e.Value)" />
-                            <span>Obligatoriskt fält</span>
+                            <span>Required Field</span>
                         </label>
 
                         <button type="button" class="btn-danger"
                                 @onclick="() => DeleteOwnField(field.Id)">
-                            Ta bort fält
+                            Remove Field
                         </button>
                     </div>
                 }
@@ -188,16 +188,16 @@ else
 
             <hr class="divider" />
 
-            <h3>Skapa nytt fält</h3>
+            <h3>Create New Field</h3>
 
             <div class="form-group">
-                <label class="form-label" for="newFieldLabel">Fältnamn</label>
+                <label class="form-label" for="newFieldLabel">Field Name</label>
                 <input id="newFieldLabel" class="form-control" maxlength="100"
                        @bind="newFieldLabel" />
             </div>
 
             <div class="form-group">
-                <label class="form-label" for="newFieldType">Fälttyp</label>
+                <label class="form-label" for="newFieldType">Field Type</label>
                 <select id="newFieldType" class="form-control" @bind="newFieldType">
                     @foreach (var type in fieldTypes)
                     {
@@ -208,62 +208,62 @@ else
 
             <div class="form-group">
                 <label class="form-label" for="newFieldGroup">
-                    Grupp (valfritt)
+                    Group (custom)
                 </label>
                 <input id="newFieldGroup" class="form-control" maxlength="60"
                        @bind="newFieldGroup"
-                       placeholder="Exempelvis Övning eller Intervall" />
+                       placeholder="ie. Exercise or Interval" />
             </div>
 
             <label class="checkbox-field">
                 <input type="checkbox" @bind="newFieldRequired" />
-                <span>Obligatoriskt fält</span>
+                <span>Required Field</span>
             </label>
 
             <button type="button" class="btn-primary"
                     disabled="@busy" @onclick="CreateOwnField">
-                Skapa fält
+                Create Field
             </button>
         </div>
 
         <div class="card">
-            <h2>Hantera egen aktivitet</h2>
+            <h2>Manage Own Activity</h2>
             <p class="text-muted">
-                Du kan ta bort aktiviteten om den inte används i några träningspass.
+                You can delete the activity if it is not used in any training sessions.
             </p>
             <button type="button" class="btn-danger"
                     disabled="@busy" @onclick="DeleteOwnActivity">
-                Ta bort min aktivitet
+                Delete My Activity
             </button>
         </div>
     }
 
     <div class="card">
-        <h2>Skapa egen kategori</h2>
+        <h2>Create Category</h2>
 
         <div class="form-group">
-            <label class="form-label" for="newCategoryName">Kategorinamn</label>
+            <label class="form-label" for="newCategoryName">Category Name</label>
             <input id="newCategoryName" class="form-control" maxlength="80"
                    @bind="newCategoryName"
-                   placeholder="Exempelvis Utomhus" />
+                   placeholder="ie. Outdoor" />
         </div>
 
         <button type="button" class="btn-primary"
                 disabled="@busy" @onclick="CreateCategory">
-            Skapa kategori
+            Create Category
         </button>
     </div>
 
     <div class="card">
-        <h2>Skapa egen aktivitet</h2>
+        <h2>Create Activity</h2>
 
         <div class="form-group">
             <label class="form-label" for="newActivityCategory">
-                Kategori
+                Category
             </label>
             <select id="newActivityCategory" class="form-control"
                     @bind="newActivityCategoryId">
-                <option value="0">Välj kategori</option>
+                <option value="0">Select Category</option>
                 @foreach (var category in categories)
                 {
                     <option value="@category.Id">@category.Name</option>
@@ -272,15 +272,15 @@ else
         </div>
 
         <div class="form-group">
-            <label class="form-label" for="newActivityName">Aktivitetsnamn</label>
+            <label class="form-label" for="newActivityName">Activity Name</label>
             <input id="newActivityName" class="form-control" maxlength="80"
                    @bind="newActivityName"
-                   placeholder="Exempelvis Trail Running" />
+                   placeholder="ie. Trail Running" />
         </div>
 
         <button type="button" class="btn-primary"
                 disabled="@busy" @onclick="CreateOwnActivity">
-            Skapa aktivitet
+            Create Activity
         </button>
     </div>
 }
@@ -383,7 +383,7 @@ else
 
         if (selectedActivity is null)
         {
-            errorMessage = "Aktiviteten är inte tillgänglig.";
+            errorMessage = "The activity is not available.";
             return;
         }
 
@@ -461,7 +461,7 @@ else
 
         if (label?.Length > 100)
         {
-            errorMessage = "Fältnamnet får vara högst 100 tecken.";
+            errorMessage = "The field name can be at most 100 characters long.";
             return;
         }
 
@@ -517,12 +517,12 @@ else
         try
         {
             await Db.SaveChangesAsync();
-            statusMessage = "Fältinställningen har sparats.";
+            statusMessage = "The field setting has been saved.";
             errorMessage = null;
         }
         catch
         {
-            errorMessage = "Det gick inte att spara fältinställningen.";
+            errorMessage = "Failed to save the field setting.";
         }
     }
 
@@ -540,7 +540,7 @@ else
         await Db.SaveChangesAsync();
 
         fieldOverrides.Remove(fieldId);
-        statusMessage = "Fältet har återställts.";
+        statusMessage = "The field has been reset.";
         errorMessage = null;
     }
 
@@ -550,14 +550,14 @@ else
 
         if (string.IsNullOrWhiteSpace(name) || name.Length > 80)
         {
-            errorMessage = "Ange ett kategorinamn på högst 80 tecken.";
+            errorMessage = "The category name can be at most 80 characters long.";
             return;
         }
 
         if (await Db.ActivityCategories.AnyAsync(c =>
             c.UserId == userId && c.Name == name))
         {
-            errorMessage = "Du har redan en kategori med det namnet.";
+            errorMessage = "You already have a category with that name.";
             return;
         }
 
@@ -574,7 +574,7 @@ else
         newCategoryName = "";
         await LoadCategories();
 
-        statusMessage = "Kategorin har skapats.";
+        statusMessage = "The category has been created.";
         errorMessage = null;
     }
 
@@ -586,7 +586,7 @@ else
             string.IsNullOrWhiteSpace(name) ||
             name.Length > 80)
         {
-            errorMessage = "Välj en kategori och ange ett aktivitetsnamn på högst 80 tecken.";
+            errorMessage = "Select a category and enter an activity name of at most 80 characters.";
             return;
         }
 
@@ -598,7 +598,7 @@ else
 
         if (!categoryIsAllowed)
         {
-            errorMessage = "Den valda kategorin är inte tillgänglig.";
+            errorMessage = "The selected category is not available.";
             return;
         }
 
@@ -607,7 +607,7 @@ else
             a.UserId == userId &&
             a.Name == name))
         {
-            errorMessage = "Du har redan en aktivitet med det namnet i kategorin.";
+            errorMessage = "You already have an activity with that name in the category.";
             return;
         }
 
@@ -629,7 +629,7 @@ else
         selectedActivityId = activity.Id;
         await ActivityChanged();
 
-        statusMessage = "Din aktivitet har skapats.";
+        statusMessage = "Your activity has been created.";
         errorMessage = null;
     }
 
@@ -639,7 +639,7 @@ else
             selectedActivity.IsDefault ||
             selectedActivity.UserId != userId)
         {
-            errorMessage = "Du kan bara lägga till fält i en egen aktivitet.";
+            errorMessage = "You can only add fields to your own activities.";
             return;
         }
 
@@ -648,19 +648,19 @@ else
 
         if (string.IsNullOrWhiteSpace(label) || label.Length > 100)
         {
-            errorMessage = "Ange ett fältnamn på högst 100 tecken.";
+            errorMessage = "The field name can be at most 100 characters long.";
             return;
         }
 
         if (group.Length > 60)
         {
-            errorMessage = "Gruppnamnet får vara högst 60 tecken.";
+            errorMessage = "The group name can be at most 60 characters long.";
             return;
         }
 
         if (!fieldTypes.Contains(newFieldType))
         {
-            errorMessage = "Välj en giltig fälttyp.";
+            errorMessage = "Select a valid field type.";
             return;
         }
 
@@ -671,7 +671,7 @@ else
 
         if (duplicate)
         {
-            errorMessage = "Det finns redan ett fält med det namnet.";
+            errorMessage = "A field with that name already exists.";
             return;
         }
 
@@ -702,7 +702,7 @@ else
 
         await ActivityChanged();
 
-        statusMessage = "Fältet har skapats.";
+        statusMessage = "Field created.";
         errorMessage = null;
     }
 
@@ -722,7 +722,7 @@ else
 
         if (isUsed)
         {
-            errorMessage = "Fältet används i träningshistoriken och kan därför inte tas bort.";
+            errorMessage = "The field is used in the training history and cannot be deleted.";
             return;
         }
 
@@ -731,7 +731,7 @@ else
 
         await ActivityChanged();
 
-        statusMessage = "Fältet har tagits bort.";
+        statusMessage = "Field deleted.";
         errorMessage = null;
     }
 
@@ -747,7 +747,7 @@ else
 
         if (isUsed)
         {
-            errorMessage = "Aktiviteten används i träningshistoriken och kan därför inte tas bort.";
+            errorMessage = "The activity is used in the training history and cannot be deleted.";
             return;
         }
 
@@ -775,7 +775,7 @@ else
 
         await CategoryChanged();
 
-        statusMessage = "Aktiviteten har tagits bort.";
+        statusMessage = "Activity deleted.";
         errorMessage = null;
     }
 
@@ -798,7 +798,7 @@ else
 
         if (string.IsNullOrWhiteSpace(label) || label.Length > 100)
         {
-            errorMessage = "Fältnamnet måste innehålla 1–100 tecken.";
+            errorMessage = "The field name must be 1–100 characters long.";
             return;
         }
 
@@ -812,7 +812,7 @@ else
         await Db.SaveChangesAsync();
         await ActivityChanged();
 
-        statusMessage = "Fältnamnet har uppdaterats.";
+        statusMessage = "Field name updated.";
         errorMessage = null;
     }
 
@@ -830,7 +830,7 @@ else
         await Db.SaveChangesAsync();
         await ActivityChanged();
 
-        statusMessage = "Fälttypen har uppdaterats.";
+        statusMessage = "Field type updated.";
         errorMessage = null;
     }
 
@@ -840,7 +840,7 @@ else
 
         if (group.Length > 60)
         {
-            errorMessage = "Gruppnamnet får vara högst 60 tecken.";
+            errorMessage = "The group name can be at most 60 characters long.";
             return;
         }
 
@@ -853,7 +853,7 @@ else
         await Db.SaveChangesAsync();
         await ActivityChanged();
 
-        statusMessage = "Fältgruppen har uppdaterats.";
+        statusMessage = "Field group updated.";
         errorMessage = null;
     }
 
@@ -871,7 +871,7 @@ else
         await Db.SaveChangesAsync();
         await ActivityChanged();
 
-        statusMessage = "Fältinställningen har uppdaterats.";
+        statusMessage = "Field setting updated.";
         errorMessage = null;
     }
 }

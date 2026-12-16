@@ -10,23 +10,23 @@
 @inject NavigationManager Nav
 @inject AuthenticationStateProvider AuthStateProvider
 
-<PageTitle>FORGED – Redigera träningspass</PageTitle>
+<PageTitle>FORGED – Edit Workout</PageTitle>
 
 <div class="page-header">
     <div>
-        <h1>Redigera träningspass</h1>
-        <p class="text-muted">Uppdatera datum, aktivitet och registrerade värden.</p>
+        <h1>Edit Workout</h1>
+        <p class="text-muted">Update date, activity, and registered values.</p>
     </div>
 </div>
 
 @if (loading)
 {
-    <div class="card">Laddar träningspass...</div>
+    <div class="card">Loading workout session...</div>
 }
 else if (session is null)
 {
-    <div class="alert alert-danger">Träningspasset kunde inte hittas.</div>
-    <a class="btn-secondary" href="/workouts">Tillbaka</a>
+    <div class="alert alert-danger">The workout session could not be found.</div>
+    <a class="btn-secondary" href="/workouts">Back</a>
 }
 else
 {
@@ -37,13 +37,13 @@ else
         }
 
         <div class="form-group">
-            <label class="form-label" for="editDate">Datum</label>
+            <label class="form-label" for="editDate">Date</label>
             <input id="editDate" type="date" class="form-control"
                    @bind="session.Date" />
         </div>
 
         <div class="form-group">
-            <label class="form-label" for="editActivity">Aktivitet</label>
+            <label class="form-label" for="editActivity">Activity</label>
             <select id="editActivity" class="form-control"
                     @bind="session.ActivityTypeId"
                     @bind:after="LoadFields">
@@ -128,6 +128,20 @@ else
                                 }
                             </div>
                         }
+
+                        <div class="form-group exercise-note">
+                            <label class="form-label"
+                                   for="@($"exercise-note-{entry.Key}-{group.Index}")">
+                                Anteckning om övningen
+                            </label>
+
+                            <textarea id="@($"exercise-note-{entry.Key}-{group.Index}")"
+                                      class="form-control"
+                                      rows="3"
+                                      maxlength="2000"
+                                      @bind="group.Note"
+                                      placeholder="Anteckna teknik, känsla eller utveckling..."></textarea>
+                        </div>
                     </div>
                 }
 
@@ -141,7 +155,9 @@ else
         <hr class="divider" />
 
         <div class="form-group">
-            <label class="form-label" for="editNotes">Anteckningar</label>
+            <label class="form-label" for="editNotes">
+                Notes for the Entire Workout
+            </label>
             <textarea id="editNotes" class="form-control" rows="4"
                       maxlength="4000" @bind="session.Notes"></textarea>
         </div>
@@ -149,9 +165,9 @@ else
         <div class="form-actions">
             <button type="button" class="btn-primary"
                     disabled="@saving" @onclick="Save">
-                @(saving ? "Sparar..." : "Spara ändringar")
+                @(saving ? "Saving..." : "Save Changes")
             </button>
-            <a href="@($"/workouts/details/{Id}")" class="btn-secondary">Avbryt</a>
+            <a href="@($"/workouts/details/{Id}")" class="btn-secondary">Cancel</a>
         </div>
 
         <div class="delete-confirm">
@@ -179,6 +195,7 @@ else
     private Dictionary<string, List<FieldGroup>> groupedFields = [];
 
     private List<ActivityDetail> existingDetails = [];
+    private List<ActivityGroupNote> existingGroupNotes = [];
     private HashSet<int> renderedFieldIds = [];
 
     private string userId = "";
@@ -192,6 +209,7 @@ else
         public int Index { get; set; }
         public Dictionary<int, string> Values { get; set; } = [];
         public Dictionary<int, bool> BooleanValues { get; set; } = [];
+        public string Note { get; set; } = "";
     }
 
     protected override async Task OnInitializedAsync()
@@ -223,6 +241,11 @@ else
                 .Where(d => d.WorkoutSessionId == Id)
                 .ToListAsync();
 
+            existingGroupNotes = await Db.ActivityGroupNotes
+                .AsNoTracking()
+                .Where(n => n.WorkoutSessionId == Id)
+                .ToListAsync();
+
             await LoadFields();
         }
         finally
@@ -247,7 +270,7 @@ else
 
         if (!activityIsAllowed)
         {
-            validationMessage = "Den valda aktiviteten är inte tillgänglig.";
+            validationMessage = "The selected activity is not available.";
             return;
         }
 
@@ -301,6 +324,11 @@ else
                     group.BooleanValues[field.Id] =
                         bool.TryParse(detail?.Value, out var booleanValue) && booleanValue;
                 }
+
+                group.Note = existingGroupNotes
+                    .FirstOrDefault(n =>
+                        n.GroupName == definition.Key &&
+                        n.GroupIndex == index)?.Note ?? "";
 
                 groupedFields[definition.Key].Add(group);
             }
@@ -397,16 +425,23 @@ else
 
         if (session.Date == default)
         {
-            validationMessage = "Ange ett giltigt datum.";
+            validationMessage = "Enter a valid date.";
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(session.Notes))
-            session.Notes = "";
+        session.Notes ??= "";
 
         if (session.Notes.Length > 4000)
         {
-            validationMessage = "Anteckningarna får innehålla högst 4000 tecken.";
+            validationMessage = "Notes may contain at most 4000 characters.";
+            return;
+        }
+
+        if (groupedFields.Values
+            .SelectMany(groups => groups)
+            .Any(group => group.Note.Length > 2000))
+        {
+            validationMessage = "An exercise note may contain at most 2000 characters.";
             return;
         }
 
@@ -414,13 +449,12 @@ else
 
         try
         {
-            // Kontrollera ägarskap på nytt innan något ändras.
             var ownedSession = await Db.WorkoutSessions
                 .FirstOrDefaultAsync(w => w.Id == Id && w.UserId == userId);
 
             if (ownedSession is null)
             {
-                validationMessage = "Träningspasset kunde inte hittas.";
+                validationMessage = "The workout session could not be found.";
                 return;
             }
 
@@ -432,7 +466,7 @@ else
 
             if (!activityIsAllowed)
             {
-                validationMessage = "Den valda aktiviteten är inte tillgänglig.";
+                validationMessage = "The selected activity is not available.";
                 return;
             }
 
@@ -441,7 +475,7 @@ else
 
             if (!currentFieldIds.SetEquals(renderedFieldIds))
             {
-                validationMessage = "Aktivitetsfälten har ändrats. Ladda om sidan innan du sparar.";
+                validationMessage = "The activity fields have been changed. Please reload the page before saving.";
                 return;
             }
 
@@ -449,7 +483,7 @@ else
 
             if (submittedValues.Any(v => !currentFieldIds.Contains(v.FieldId)))
             {
-                validationMessage = "Formuläret innehåller ogiltiga fält.";
+                validationMessage = "The form contains invalid fields.";
                 return;
             }
 
@@ -478,7 +512,7 @@ else
 
                 if (definition.Any(f => f.IsRequired) && groupIndexes.Count == 0)
                 {
-                    validationMessage = $"Lägg till minst en grupp för {definition.Key}.";
+                    validationMessage = $"Add at least one group for {definition.Key}.";
                     return;
                 }
 
@@ -513,11 +547,22 @@ else
                 })
                 .ToList();
 
+            var newGroupNotes = groupedFields
+                .SelectMany(entry => entry.Value.Select(group =>
+                    new ActivityGroupNote
+                    {
+                        WorkoutSessionId = Id,
+                        GroupName = entry.Key,
+                        GroupIndex = group.Index,
+                        Note = group.Note.Trim()
+                    }))
+                .Where(note => !string.IsNullOrWhiteSpace(note.Note))
+                .ToList();
+
             await using var transaction = await Db.Database.BeginTransactionAsync();
 
             if (session.ActivityTypeId != originalActivityTypeId)
             {
-                // Vid byte av aktivitet ska gamla aktivitetsvärden inte följa med.
                 var allOldDetails = await Db.ActivityDetails
                     .Where(d => d.WorkoutSessionId == Id)
                     .ToListAsync();
@@ -526,7 +571,6 @@ else
             }
             else
             {
-                // Behåll värden för fält som användaren har dolt i sina inställningar.
                 var visibleOldDetails = await Db.ActivityDetails
                     .Where(d =>
                         d.WorkoutSessionId == Id &&
@@ -536,10 +580,16 @@ else
                 Db.ActivityDetails.RemoveRange(visibleOldDetails);
             }
 
+            var oldGroupNotes = await Db.ActivityGroupNotes
+                .Where(n => n.WorkoutSessionId == Id)
+                .ToListAsync();
+
+            Db.ActivityGroupNotes.RemoveRange(oldGroupNotes);
+            Db.ActivityGroupNotes.AddRange(newGroupNotes);
+
             ownedSession.Date = session.Date;
             ownedSession.ActivityTypeId = session.ActivityTypeId;
             ownedSession.Notes = session.Notes;
-            //ownedSession.ActivityDetails = ownedSession.ActivityDetails ?? [];
 
             Db.ActivityDetails.AddRange(newDetails);
 
@@ -550,7 +600,7 @@ else
         }
         catch
         {
-            validationMessage = "Ett fel uppstod när träningspasset skulle sparas. Försök igen.";
+            validationMessage = "Error saving the workout session.";
         }
         finally
         {
@@ -604,7 +654,7 @@ else
 
             if (ownedSession is null)
             {
-                validationMessage = "Träningspasset kunde inte hittas.";
+                validationMessage = "Workout session not found.";
                 return;
             }
 
@@ -624,7 +674,7 @@ else
         }
         catch
         {
-            validationMessage = "Det gick inte att ta bort träningspasset.";
+            validationMessage = "Failed to delete the workout session.";
         }
         finally
         {

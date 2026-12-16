@@ -12,45 +12,45 @@
 <div class="page-header">
     <div>
         <h1>Dashboard</h1>
-        <p class="text-muted">Välkommen tillbaka, <span class="text-green">@userName</span>.</p>
+        <p class="text-muted">Welcome back, <span class="text-green">@userName</span>.</p>
     </div>
-    <a href="/workouts/create" class="btn-primary">+ Registrera pass</a>
+    <a href="/workouts/create" class="btn-primary">+ Log Workout</a>
 </div>
 
 @if (loading)
 {
-    <div class="card">Laddar statistik...</div>
+    <div class="card">Loading...</div>
 }
 else
 {
     <div class="stats-grid dashboard-stats">
         <div class="stat-card">
             <div class="stat-value">@totalWorkouts</div>
-            <div class="stat-label">Totala träningspass</div>
+            <div class="stat-label">Total Workouts</div>
         </div>
         <div class="stat-card">
             <div class="stat-value">@thisWeek</div>
-            <div class="stat-label">Den här veckan</div>
+            <div class="stat-label">This Week</div>
         </div>
         <div class="stat-card">
             <div class="stat-value">@thisMonth</div>
-            <div class="stat-label">Den här månaden</div>
+            <div class="stat-label">This Month</div>
         </div>
         <div class="stat-card">
             <div class="stat-value">@streakDays</div>
-            <div class="stat-label">Aktivitetssvit (dagar)</div>
+            <div class="stat-label">Activity Streak (days)</div>
         </div>
     </div>
 
     <div class="card">
         <div class="section-header">
-            <h2>Träning senaste 8 veckorna</h2>
-            <a href="/history">Visa historik →</a>
+            <h2>Training Last 8 Weeks</h2>
+            <a href="/history">View History →</a>
         </div>
 
         @if (weeklyStats.All(w => w.Count == 0))
         {
-            <p class="text-muted">Registrera träningspass för att börja följa din utveckling.</p>
+            <p class="text-muted">Register workout sessions to start tracking your progress.</p>
         }
         else
         {
@@ -71,15 +71,15 @@ else
     </div>
 
     <div class="section-header">
-        <h2>Senaste träningspassen</h2>
-        <a href="/workouts">Visa alla →</a>
+        <h2>Latest Workouts</h2>
+        <a href="/workouts">View All →</a>
     </div>
 
     @if (recentWorkouts.Count == 0)
     {
         <div class="empty-state">
-            <p>Du har inte registrerat några träningspass ännu.</p>
-            <a href="/workouts/create" class="btn-primary">Registrera ditt första pass</a>
+            <p>You haven't registered any workout sessions yet.</p>
+            <a href="/workouts/create" class="btn-primary">Register Your First Session</a>
         </div>
     }
     else
