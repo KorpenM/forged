@@ -1,7 +1,7 @@
 [
   {
-    "ContainingType": "Forged.Endpoints.AccountEndpoints\u002B\u003C\u003Ec",
-    "Method": "\u003CMapAccountEndpoints\u003Eb__0_1",
+    "ContainingType": "Forged.Endpoints.AccountEndpoints",
+    "Method": "Login",
     "RelativePath": "account/login",
     "HttpMethod": "POST",
     "IsController": false,
@@ -10,12 +10,12 @@
       {
         "Name": "email",
         "Type": "System.String",
-        "IsRequired": true
+        "IsRequired": false
       },
       {
         "Name": "password",
         "Type": "System.String",
-        "IsRequired": true
+        "IsRequired": false
       }
     ],
     "ReturnTypes": [
@@ -27,8 +27,8 @@
     ]
   },
   {
-    "ContainingType": "Forged.Endpoints.AccountEndpoints\u002B\u003C\u003Ec",
-    "Method": "\u003CMapAccountEndpoints\u003Eb__0_2",
+    "ContainingType": "Forged.Endpoints.AccountEndpoints",
+    "Method": "Logout",
     "RelativePath": "account/logout",
     "HttpMethod": "POST",
     "IsController": false,
@@ -43,8 +43,8 @@
     ]
   },
   {
-    "ContainingType": "Forged.Endpoints.AccountEndpoints\u002B\u003C\u003Ec",
-    "Method": "\u003CMapAccountEndpoints\u003Eb__0_0",
+    "ContainingType": "Forged.Endpoints.AccountEndpoints",
+    "Method": "Register",
     "RelativePath": "account/register",
     "HttpMethod": "POST",
     "IsController": false,
@@ -53,22 +53,22 @@
       {
         "Name": "name",
         "Type": "System.String",
-        "IsRequired": true
+        "IsRequired": false
       },
       {
         "Name": "email",
         "Type": "System.String",
-        "IsRequired": true
+        "IsRequired": false
       },
       {
         "Name": "password",
         "Type": "System.String",
-        "IsRequired": true
+        "IsRequired": false
       },
       {
         "Name": "confirmPassword",
         "Type": "System.String",
-        "IsRequired": true
+        "IsRequired": false
       }
     ],
     "ReturnTypes": [

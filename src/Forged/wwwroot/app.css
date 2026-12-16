@@ -1022,3 +1022,12 @@ input:disabled {
         min-height: 65px;
     }
 }
+
+/* Förbättrad läsbarhet för rubriker på alla sidor */
+.page-header h1,
+.section-header h2,
+h2,
+h3,
+h4 {
+    color: #ffffff;
+}
