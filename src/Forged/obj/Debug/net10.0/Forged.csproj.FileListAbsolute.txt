@@ -494,7 +494,6 @@ C:\Dev\forged_v2\src\Forged\obj\Debug\net10.0\scopedcss\bundle\Forged.styles.css
 C:\Dev\forged_v2\src\Forged\obj\Debug\net10.0\scopedcss\projectbundle\Forged.bundle.scp.css
 C:\Dev\forged_v2\src\Forged\obj\Debug\net10.0\compressed\acecn3cdlv-{0}-rjdcloqhyr-rjdcloqhyr.gz
 C:\Dev\forged_v2\src\Forged\obj\Debug\net10.0\compressed\merme9jl9n-{0}-25vj7abq4y-25vj7abq4y.gz
-C:\Dev\forged_v2\src\Forged\obj\Debug\net10.0\compressed\4h15irhi2b-{0}-8vtpnd6b00-8vtpnd6b00.gz
 C:\Dev\forged_v2\src\Forged\obj\Debug\net10.0\compressed\35totwt26g-{0}-t1cqhe9u97-t1cqhe9u97.gz
 C:\Dev\forged_v2\src\Forged\obj\Debug\net10.0\compressed\yujaiwdko6-{0}-c2jlpeoesf-c2jlpeoesf.gz
 C:\Dev\forged_v2\src\Forged\obj\Debug\net10.0\compressed\3hqv4ojx6w-{0}-sejl45xvog-sejl45xvog.gz
@@ -622,3 +621,4 @@ C:\Dev\forged_v2\src\Forged\obj\Debug\net10.0\compressed\a3ygkwa5zy-{0}-2z0ns9nr
 C:\Dev\forged_v2\src\Forged\obj\Debug\net10.0\compressed\nezrqnk58p-{0}-muycvpuwrr-muycvpuwrr.gz
 C:\Dev\forged_v2\src\Forged\obj\Debug\net10.0\compressed\v0zgfp0y55-{0}-87fc7y1x7t-87fc7y1x7t.gz
 C:\Dev\forged_v2\src\Forged\obj\Debug\net10.0\compressed\yfc7ypekbg-{0}-mlv21k5csn-mlv21k5csn.gz
+C:\Dev\forged_v2\src\Forged\obj\Debug\net10.0\compressed\4h15irhi2b-{0}-ep73co4xna-ep73co4xna.gz

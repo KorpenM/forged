@@ -1,0 +1,240 @@
+﻿@page "/settings/profile"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using System.ComponentModel.DataAnnotations
+@using System.Security.Claims
+@using Forged.Models.User
+@inject UserManager<ApplicationUser> UserManager
+@inject SignInManager<ApplicationUser> SignInManager
+@inject AuthenticationStateProvider AuthStateProvider
+
+<PageTitle>FORGED – Profil</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1>Profil och inställningar</h1>
+        <p class="text-muted">Hantera dina personuppgifter och ditt lösenord.</p>
+    </div>
+</div>
+
+@if (loading)
+{
+    <div class="card">Laddar profil...</div>
+}
+else if (user is null)
+{
+    <div class="alert alert-danger">Kunde inte hitta användarkontot.</div>
+}
+else
+{
+    @if (!string.IsNullOrWhiteSpace(statusMessage))
+    {
+        <div class="alert alert-success">@statusMessage</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert alert-danger">@errorMessage</div>
+    }
+
+    <div class="card profile-card">
+        <h2>Personuppgifter</h2>
+
+        <div class="form-group">
+            <label class="form-label" for="profileName">Namn</label>
+            <input id="profileName" class="form-control" maxlength="100"
+                   @bind="name" />
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="profileEmail">E-postadress</label>
+            <input id="profileEmail" class="form-control" value="@user.Email" disabled />
+            <small class="text-muted">
+                E-postadressen ändras inte här.
+            </small>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="profilePhone">Telefonnummer</label>
+            <input id="profilePhone" class="form-control" maxlength="30"
+                   @bind="phoneNumber" />
+        </div>
+
+        <button type="button" class="btn-primary"
+                disabled="@savingProfile" @onclick="SaveProfile">
+            @(savingProfile ? "Sparar..." : "Spara profil")
+        </button>
+    </div>
+
+    <div class="card profile-card">
+        <h2>Byt lösenord</h2>
+
+        <div class="form-group">
+            <label class="form-label" for="currentPassword">Nuvarande lösenord</label>
+            <input id="currentPassword" class="form-control" type="password"
+                   autocomplete="current-password" @bind="currentPassword" />
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="newPassword">Nytt lösenord</label>
+            <input id="newPassword" class="form-control" type="password"
+                   autocomplete="new-password" @bind="newPassword" />
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="confirmPassword">Bekräfta nytt lösenord</label>
+            <input id="confirmPassword" class="form-control" type="password"
+                   autocomplete="new-password" @bind="confirmPassword" />
+        </div>
+
+        <button type="button" class="btn-primary"
+                disabled="@savingPassword" @onclick="ChangePassword">
+            @(savingPassword ? "Uppdaterar..." : "Byt lösenord")
+        </button>
+    </div>
+}
+
+@code {
+    private ApplicationUser? user;
+    private bool loading = true;
+    private bool savingProfile;
+    private bool savingPassword;
+
+    private string name = "";
+    private string phoneNumber = "";
+
+    private string currentPassword = "";
+    private string newPassword = "";
+    private string confirmPassword = "";
+
+    private string? statusMessage;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var userId = authState.User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (!string.IsNullOrWhiteSpace(userId))
+        {
+            user = await UserManager.FindByIdAsync(userId);
+
+            if (user is not null)
+            {
+                name = user.Name;
+                phoneNumber = user.PhoneNumber ?? "";
+            }
+        }
+
+        loading = false;
+    }
+
+    private async Task SaveProfile()
+    {
+        if (user is null || savingProfile)
+            return;
+
+        statusMessage = null;
+        errorMessage = null;
+
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            errorMessage = "Du måste ange ett namn.";
+            return;
+        }
+
+        if (name.Trim().Length > 100)
+        {
+            errorMessage = "Namnet får vara högst 100 tecken.";
+            return;
+        }
+
+        if (phoneNumber.Length > 30)
+        {
+            errorMessage = "Telefonnumret får vara högst 30 tecken.";
+            return;
+        }
+
+        savingProfile = true;
+
+        try
+        {
+            user.Name = name.Trim();
+            user.PhoneNumber = string.IsNullOrWhiteSpace(phoneNumber)
+                ? null
+                : phoneNumber.Trim();
+
+            var result = await UserManager.UpdateAsync(user);
+
+            if (!result.Succeeded)
+            {
+                errorMessage = string.Join(" ", result.Errors.Select(e => e.Description));
+                return;
+            }
+
+            await SignInManager.RefreshSignInAsync(user);
+            statusMessage = "Profilen har sparats.";
+        }
+        finally
+        {
+            savingProfile = false;
+        }
+    }
+
+    private async Task ChangePassword()
+    {
+        if (user is null || savingPassword)
+            return;
+
+        statusMessage = null;
+        errorMessage = null;
+
+        if (string.IsNullOrWhiteSpace(currentPassword) ||
+            string.IsNullOrWhiteSpace(newPassword) ||
+            string.IsNullOrWhiteSpace(confirmPassword))
+        {
+            errorMessage = "Fyll i samtliga lösenordsfält.";
+            return;
+        }
+
+        if (newPassword != confirmPassword)
+        {
+            errorMessage = "De nya lösenorden matchar inte.";
+            return;
+        }
+
+        if (newPassword == currentPassword)
+        {
+            errorMessage = "Det nya lösenordet måste skilja sig från det nuvarande.";
+            return;
+        }
+
+        savingPassword = true;
+
+        try
+        {
+            var result = await UserManager.ChangePasswordAsync(
+                user,
+                currentPassword,
+                newPassword);
+
+            if (!result.Succeeded)
+            {
+                errorMessage = string.Join(" ", result.Errors.Select(e => e.Description));
+                return;
+            }
+
+            await SignInManager.RefreshSignInAsync(user);
+
+            currentPassword = "";
+            newPassword = "";
+            confirmPassword = "";
+
+            statusMessage = "Lösenordet har ändrats.";
+        }
+        finally
+        {
+            savingPassword = false;
+        }
+    }
+}

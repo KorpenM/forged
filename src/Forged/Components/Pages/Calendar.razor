@@ -1,0 +1,203 @@
+﻿@page "/calendar"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using System.Globalization
+@using System.Security.Claims
+@using Forged.Data
+@using Forged.Models.Workout
+@inject ForgedDbContext Db
+@inject AuthenticationStateProvider AuthStateProvider
+
+<PageTitle>FORGED – Kalender</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1>Träningskalender</h1>
+        <p class="text-muted">Översikt över dina registrerade träningspass.</p>
+    </div>
+    <a class="btn-primary" href="/workouts/create">+ Registrera pass</a>
+</div>
+
+@if (loading)
+{
+    <div class="card">Laddar kalendern...</div>
+}
+else if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+else
+{
+    <div class="card">
+        <div class="calendar-toolbar">
+            <button type="button" class="btn-secondary" @onclick="PreviousMonth">‹ Föregående</button>
+            <h2>@displayedMonth.ToString("MMMM yyyy", culture)</h2>
+            <button type="button" class="btn-secondary" @onclick="NextMonth">Nästa ›</button>
+            <button type="button" class="btn-ghost" @onclick="GoToToday">Idag</button>
+        </div>
+
+        <div class="calendar-grid">
+            @foreach (var dayName in dayNames)
+            {
+                <div class="calendar-day-heading">@dayName</div>
+            }
+
+            @foreach (var day in calendarDays)
+            {
+                if (day is null)
+                {
+                    <div class="calendar-cell calendar-cell-empty"></div>
+                }
+                else
+                {
+                    var date = day.Value;
+                    var sessionsForDay = GetSessions(date);
+
+                    <div class="calendar-cell @(date.Date == DateTime.Today ? "calendar-today" : "")">
+                        <div class="calendar-date">@date.Day</div>
+
+                        @foreach (var workout in sessionsForDay)
+                        {
+                            <a class="calendar-event"
+                               href="@($"/workouts/details/{workout.Id}")"
+                               title="@workout.ActivityType?.Name">
+                                @workout.ActivityType?.Name
+                            </a>
+                        }
+                    </div>
+                }
+            }
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Pass i @displayedMonth.ToString("MMMM", culture)</h2>
+
+        @if (monthSessions.Count == 0)
+        {
+            <p class="text-muted">Du har inga registrerade träningspass den här månaden.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Datum</th>
+                            <th>Aktivitet</th>
+                            <th>Anteckningar</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var workout in monthSessions)
+                        {
+                            <tr @key="workout.Id">
+                                <td>@workout.Date.ToString("yyyy-MM-dd")</td>
+                                <td>@workout.ActivityType?.Name</td>
+                                <td>@(string.IsNullOrWhiteSpace(workout.Notes) ? "—" : workout.Notes)</td>
+                                <td><a href="@($"/workouts/details/{workout.Id}")">Visa</a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private readonly CultureInfo culture = CultureInfo.GetCultureInfo("sv-SE");
+    private readonly string[] dayNames = ["Mån", "Tis", "Ons", "Tor", "Fre", "Lör", "Sön"];
+
+    private DateTime displayedMonth = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    private List<DateTime?> calendarDays = [];
+    private List<WorkoutSession> monthSessions = [];
+    private bool loading = true;
+    private string? errorMessage;
+    private string userId = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        userId = authState.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
+
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            errorMessage = "Du måste vara inloggad för att visa kalendern.";
+            loading = false;
+            return;
+        }
+
+        await LoadMonth();
+    }
+
+    private async Task LoadMonth()
+    {
+        loading = true;
+        errorMessage = null;
+
+        try
+        {
+            var start = new DateTime(displayedMonth.Year, displayedMonth.Month, 1);
+            var end = start.AddMonths(1);
+
+            monthSessions = await Db.WorkoutSessions
+                .AsNoTracking()
+                .Where(w => w.UserId == userId && w.Date >= start && w.Date < end)
+                .Include(w => w.ActivityType)
+                .OrderBy(w => w.Date)
+                .ThenBy(w => w.Id)
+                .ToListAsync();
+
+            BuildCalendar();
+        }
+        catch
+        {
+            errorMessage = "Det gick inte att läsa in kalendern. Försök igen.";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private void BuildCalendar()
+    {
+        calendarDays.Clear();
+
+        var firstDay = new DateTime(displayedMonth.Year, displayedMonth.Month, 1);
+        var offset = ((int)firstDay.DayOfWeek + 6) % 7;
+        var daysInMonth = DateTime.DaysInMonth(displayedMonth.Year, displayedMonth.Month);
+
+        for (var i = 0; i < offset; i++)
+            calendarDays.Add(null);
+
+        for (var day = 1; day <= daysInMonth; day++)
+            calendarDays.Add(new DateTime(displayedMonth.Year, displayedMonth.Month, day));
+
+        while (calendarDays.Count % 7 != 0)
+            calendarDays.Add(null);
+    }
+
+    private IEnumerable<WorkoutSession> GetSessions(DateTime date) =>
+        monthSessions.Where(w => w.Date.Date == date.Date);
+
+    private async Task PreviousMonth()
+    {
+        displayedMonth = displayedMonth.AddMonths(-1);
+        await LoadMonth();
+    }
+
+    private async Task NextMonth()
+    {
+        displayedMonth = displayedMonth.AddMonths(1);
+        await LoadMonth();
+    }
+
+    private async Task GoToToday()
+    {
+        displayedMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        await LoadMonth();
+    }
+}

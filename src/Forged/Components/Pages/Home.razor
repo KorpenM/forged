@@ -1,7 +1,9 @@
 ﻿@page "/"
 @attribute [Authorize]
 @rendermode InteractiveServer
-
+@using System.Security.Claims
+@using Forged.Data
+@using Forged.Models.Workout
 @inject ForgedDbContext Db
 @inject AuthenticationStateProvider AuthStateProvider
 
@@ -10,147 +12,239 @@
 <div class="page-header">
     <div>
         <h1>Dashboard</h1>
-        <p style="margin-top:4px;font-size:14px;color:#aaaaaa;">
-            Welcome back,
-            <span class="text-green">@userName</span>
-        </p>
+        <p class="text-muted">Välkommen tillbaka, <span class="text-green">@userName</span>.</p>
     </div>
-
-    <a href="/workouts/create" class="btn-primary">
-        + Log Workout
-    </a>
+    <a href="/workouts/create" class="btn-primary">+ Registrera pass</a>
 </div>
 
-<div class="stats-grid">
-    <div class="stat-card">
-        <div class="stat-value">@totalWorkouts</div>
-        <div class="stat-label">Total Workouts</div>
-    </div>
-
-    <div class="stat-card">
-        <div class="stat-value">@thisWeek</div>
-        <div class="stat-label">This Week</div>
-    </div>
-
-    <div class="stat-card">
-        <div class="stat-value">@lastActivity</div>
-        <div class="stat-label">Last Activity</div>
-    </div>
-</div>
-
-<div class="section-header">
-    <h2>Recent Workouts</h2>
-    <a href="/workouts">View all →</a>
-</div>
-
-@if (!recentWorkouts.Any())
+@if (loading)
 {
-    <div class="empty-state">
-        <p>No workouts logged yet.</p>
-        <a href="/workouts/create" class="btn-primary">
-            Log your first workout
-        </a>
-    </div>
+    <div class="card">Laddar statistik...</div>
 }
 else
 {
-    @foreach (var workout in recentWorkouts)
-    {
-        <div class="workout-item" @key="workout.Id">
-            <div class="workout-item-left">
-                <span class="badge @GetBadgeClass(workout.ActivityType)">
-                    @GetActivityName(workout.ActivityType)
-                </span>
+    <div class="stats-grid dashboard-stats">
+        <div class="stat-card">
+            <div class="stat-value">@totalWorkouts</div>
+            <div class="stat-label">Totala träningspass</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value">@thisWeek</div>
+            <div class="stat-label">Den här veckan</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value">@thisMonth</div>
+            <div class="stat-label">Den här månaden</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value">@streakDays</div>
+            <div class="stat-label">Aktivitetssvit (dagar)</div>
+        </div>
+    </div>
 
-                <span class="workout-date">
-                    @workout.Date.ToString("MMM dd, yyyy")
-                </span>
+    <div class="card">
+        <div class="section-header">
+            <h2>Träning senaste 8 veckorna</h2>
+            <a href="/history">Visa historik →</a>
+        </div>
 
-                @if (!string.IsNullOrWhiteSpace(workout.Notes))
+        @if (weeklyStats.All(w => w.Count == 0))
+        {
+            <p class="text-muted">Registrera träningspass för att börja följa din utveckling.</p>
+        }
+        else
+        {
+            <div class="dashboard-week-chart">
+                @foreach (var week in weeklyStats)
                 {
-                    <span class="text-muted" style="font-size:13px;">
-                        @workout.Notes
-                    </span>
+                    <div class="dashboard-week-column" @key="week.Start">
+                        <div class="dashboard-week-count">@week.Count</div>
+                        <div class="dashboard-week-bar-area">
+                            <div class="dashboard-week-bar"
+                                 style="@($"height:{week.HeightPercent}%")"></div>
+                        </div>
+                        <div class="dashboard-week-label">@week.Label</div>
+                    </div>
                 }
             </div>
+        }
+    </div>
 
-            <div class="workout-item-right">
-                <a href="@($"/workouts/details/{workout.Id}")"
-                   class="btn-ghost">
-                    View
-                </a>
-            </div>
+    <div class="section-header">
+        <h2>Senaste träningspassen</h2>
+        <a href="/workouts">Visa alla →</a>
+    </div>
+
+    @if (recentWorkouts.Count == 0)
+    {
+        <div class="empty-state">
+            <p>Du har inte registrerat några träningspass ännu.</p>
+            <a href="/workouts/create" class="btn-primary">Registrera ditt första pass</a>
         </div>
+    }
+    else
+    {
+        @foreach (var workout in recentWorkouts)
+        {
+            <div class="workout-item" @key="workout.Id">
+                <div class="workout-item-left">
+                    <span class="badge @GetBadgeClass(workout.ActivityType?.Name)">
+                        @workout.ActivityType?.Name
+                    </span>
+                    <span class="workout-date">
+                        @workout.Date.ToString("yyyy-MM-dd")
+                    </span>
+                    @if (!string.IsNullOrWhiteSpace(workout.Notes))
+                    {
+                        <span class="text-muted workout-notes-preview">
+                            @workout.Notes
+                        </span>
+                    }
+                </div>
+
+                <div class="workout-item-right">
+                    <a href="@($"/workouts/details/{workout.Id}")" class="btn-ghost">
+                        Visa
+                    </a>
+                </div>
+            </div>
+        }
     }
 }
 
 @code {
-    private string userName = "Athlete";
-    private string userId = string.Empty;
-
-    private List<WorkoutSession> recentWorkouts = new();
+    private string userId = "";
+    private string userName = "Atlet";
+    private bool loading = true;
 
     private int totalWorkouts;
     private int thisWeek;
-    private string lastActivity = "-";
+    private int thisMonth;
+    private int streakDays;
+
+    private List<WorkoutSession> recentWorkouts = [];
+    private List<WeekStatistic> weeklyStats = [];
+
+    private sealed class WeekStatistic
+    {
+        public DateTime Start { get; set; }
+        public string Label { get; set; } = "";
+        public int Count { get; set; }
+        public double HeightPercent { get; set; }
+    }
 
     protected override async Task OnInitializedAsync()
     {
-        var authState =
-            await AuthStateProvider.GetAuthenticationStateAsync();
-
-        var user = authState.User;
-
-        userId = user.FindFirst(
-            System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
-            ?? string.Empty;
-
-        if (string.IsNullOrWhiteSpace(userId))
-            return;
-
-        userName = user.Identity?.Name ?? "Athlete";
-
-        var baseQuery = Db.WorkoutSessions
-            .AsNoTracking()
-            .Where(w => w.UserId == userId);
-
-        recentWorkouts = await baseQuery
-            .Include(w => w.ActivityType)
-            .OrderByDescending(w => w.Date)
-            .ThenByDescending(w => w.CreatedAt)
-            .Take(5)
-            .ToListAsync();
-
-        totalWorkouts = await baseQuery.CountAsync();
-
-        var today = DateTime.Today;
-
-        var daysSinceMonday =
-            ((int)today.DayOfWeek + 6) % 7;
-
-        var weekStart = today.AddDays(-daysSinceMonday);
-
-        thisWeek = await baseQuery
-            .CountAsync(w => w.Date >= weekStart);
-
-        var last = await baseQuery
-            .Include(w => w.ActivityType)
-            .OrderByDescending(w => w.Date)
-            .ThenByDescending(w => w.CreatedAt)
-            .FirstOrDefaultAsync();
-
-        if (last != null)
+        try
         {
-            lastActivity = last.ActivityType?.Name ?? "-";
+            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+            var principal = authState.User;
+
+            userId = principal.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
+            userName = principal.Identity?.Name ?? "Atlet";
+
+            if (string.IsNullOrWhiteSpace(userId))
+                return;
+
+            var today = DateTime.Today;
+            var monday = today.AddDays(-((int)today.DayOfWeek + 6) % 7);
+            var monthStart = new DateTime(today.Year, today.Month, 1);
+
+            var query = Db.WorkoutSessions
+                .AsNoTracking()
+                .Where(w => w.UserId == userId);
+
+            totalWorkouts = await query.CountAsync();
+
+            thisWeek = await query.CountAsync(w => w.Date >= monday && w.Date < monday.AddDays(7));
+
+            thisMonth = await query.CountAsync(w =>
+                w.Date >= monthStart && w.Date < monthStart.AddMonths(1));
+
+            recentWorkouts = await query
+                .Include(w => w.ActivityType)
+                .OrderByDescending(w => w.Date)
+                .ThenByDescending(w => w.CreatedAt)
+                .Take(6)
+                .ToListAsync();
+
+            var activeDates = await query
+                .Select(w => w.Date.Date)
+                .Distinct()
+                .OrderByDescending(d => d)
+                .ToListAsync();
+
+            CalculateStreak(activeDates, today);
+
+            var firstWeek = monday.AddDays(-49);
+            var recentDates = await query
+                .Where(w => w.Date >= firstWeek && w.Date < monday.AddDays(7))
+                .Select(w => w.Date)
+                .ToListAsync();
+
+            BuildWeeklyStats(recentDates, monday);
+        }
+        finally
+        {
+            loading = false;
         }
     }
 
-    private string GetBadgeClass(ActivityType? activity)
+    private void CalculateStreak(List<DateTime> activeDates, DateTime today)
     {
-        if (activity == null)
-            return "badge-other";
+        if (activeDates.Count == 0)
+        {
+            streakDays = 0;
+            return;
+        }
 
-        return activity.Name.ToLowerInvariant() switch
+        var dateSet = activeDates.Select(d => d.Date).ToHashSet();
+        var current = dateSet.Contains(today) ? today : today.AddDays(-1);
+
+        if (!dateSet.Contains(current))
+        {
+            streakDays = 0;
+            return;
+        }
+
+        streakDays = 0;
+
+        while (dateSet.Contains(current))
+        {
+            streakDays++;
+            current = current.AddDays(-1);
+        }
+    }
+
+    private void BuildWeeklyStats(List<DateTime> dates, DateTime currentWeekStart)
+    {
+        weeklyStats.Clear();
+
+        for (var i = 7; i >= 0; i--)
+        {
+            var start = currentWeekStart.AddDays(-7 * i);
+            var end = start.AddDays(7);
+
+            weeklyStats.Add(new WeekStatistic
+            {
+                Start = start,
+                Label = start.ToString("dd/MM"),
+                Count = dates.Count(d => d >= start && d < end)
+            });
+        }
+
+        var max = weeklyStats.Max(w => w.Count);
+
+        foreach (var week in weeklyStats)
+        {
+            week.HeightPercent = max == 0
+                ? 0
+                : Math.Max(8, (double)week.Count / max * 100);
+        }
+    }
+
+    private static string GetBadgeClass(string? activityName) =>
+        activityName?.ToLowerInvariant() switch
         {
             "gym" => "badge-gym",
             "home workout" => "badge-homeworkout",
@@ -160,12 +254,7 @@ else
             "team sport" => "badge-teamsport",
             "tennis" => "badge-tennis",
             "swimming" => "badge-swimming",
+            "martial arts" => "badge-other",
             _ => "badge-other"
         };
-    }
-
-    private string GetActivityName(ActivityType? activity)
-    {
-        return activity?.Name ?? "Unknown";
-    }
 }

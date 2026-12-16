@@ -1,41 +1,51 @@
-﻿
-<div class="sidebar">
+﻿<div class="sidebar">
     <div class="sidebar-brand">
         <h1>FORGED</h1>
         <span>Workout Hub</span>
     </div>
 
     <AuthorizeView>
-        <Authorized>
+        <Authorized Context="auth">
             <nav class="nav-links">
-                <NavLink class="nav-link"
-                         href="/"
-                         Match="NavLinkMatch.All">
+                <NavLink class="nav-link" href="/" Match="NavLinkMatch.All">
                     🏠 Dashboard
                 </NavLink>
 
                 <NavLink class="nav-link" href="/workouts">
-                    📋 Workouts
+                    📋 Träningspass
                 </NavLink>
 
                 <NavLink class="nav-link" href="/workouts/create">
-                    ➕ Log Workout
+                    ➕ Registrera pass
+                </NavLink>
+
+                <NavLink class="nav-link" href="/calendar">
+                    🗓️ Kalender
+                </NavLink>
+
+                <NavLink class="nav-link" href="/history">
+                    📈 Historik
                 </NavLink>
 
                 <NavLink class="nav-link" href="/settings/activity-fields">
-                    ⚙️ Activity Fields
+                    ⚙️ Aktiviteter och fält
                 </NavLink>
 
-                <form method="post"
-                      action="/account/logout"
-                      style="margin-top:24px;">
+                <NavLink class="nav-link" href="/settings/profile">
+                    👤 Profil
+                </NavLink>
 
+                <div class="sidebar-user">
+                    <span class="sidebar-user-label">Inloggad</span>
+                    <span class="sidebar-user-name">
+                        @(auth.User.Identity?.Name ?? "Användare")
+                    </span>
+                </div>
+
+                <form method="post" action="/account/logout" class="sidebar-logout">
                     <AntiforgeryToken />
-
-                    <button type="submit"
-                            class="nav-link"
-                            style="width:100%;text-align:left;background:transparent;border:0;cursor:pointer;">
-                        🚪 Log out
+                    <button type="submit" class="nav-link">
+                        🚪 Logga ut
                     </button>
                 </form>
             </nav>
@@ -44,11 +54,11 @@
         <NotAuthorized>
             <nav class="nav-links">
                 <NavLink class="nav-link" href="/login">
-                    🔐 Log in
+                    🔐 Logga in
                 </NavLink>
 
                 <NavLink class="nav-link" href="/register">
-                    ✨ Create account
+                    ✨ Skapa konto
                 </NavLink>
             </nav>
         </NotAuthorized>
